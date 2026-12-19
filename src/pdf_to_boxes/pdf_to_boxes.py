@@ -2,6 +2,7 @@ import json
 import re
 import subprocess
 import tempfile
+import warnings
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -29,22 +30,20 @@ def normalize_font_name(font_name: str) -> str:
 
 
 def find_font_path(
-    mapping: Mapping[FontPath, FontName], font_name: FontName
+    mapping: Mapping[FontPath, FontName | list[str] | tuple[str, ...]],
+    font_name: FontName,
 ) -> Path | None:
     target = normalize_font_name(str(font_name))
-    for font_path, mapped_name in mapping.items():
-        if normalize_font_name(str(mapped_name)) == target:
+    for font_path, mapped_names in mapping.items():
+        aliases = mapped_names if isinstance(mapped_names, (list, tuple)) else [mapped_names]
+        if any(normalize_font_name(str(alias)) == target for alias in aliases):
             return Path(font_path)
     return None
 
 
-@lru_cache
-def load_font_info(font_dir: Path, fontname: str) -> FontBox:
-    font_mapping = PdfToBoxes.create_mapping_fontname(font_dir)
-    font_path = find_font_path(font_mapping, FontName(fontname))
-    if font_path is None:
-        raise ValueError(f"No extracted font matches PDF font name: {fontname}")
-    return PdfToBoxes.load_font_info(font_path)
+@lru_cache(maxsize=256)
+def _load_font_info_cached(font_path: str) -> FontBox:
+    return PdfToBoxes.load_font_info(Path(font_path))
 
 
 @dataclass
@@ -128,7 +127,9 @@ class PdfToBoxes:
             yield Path(temp_dir)
 
     @staticmethod
-    def create_mapping_fontname(font_dir: Path) -> Mapping[FontPath, FontName]:
+    def create_mapping_fontname(
+        font_dir: Path,
+    ) -> Mapping[FontPath, FontName | list[str]]:
         script_path = (
             Path(__file__).resolve().parent
             / "fontforge_scripts"
@@ -175,15 +176,30 @@ class PdfToBoxes:
         boxes = self.read()
 
         with self.extract_font() as font_dir:
-            extracted_fonts = [
-                *font_dir.glob("*.ttf"),
-                *font_dir.glob("*.otf"),
-            ]
-            for box in boxes:
-                if not extracted_fonts:
-                    break
-                font_box = load_font_info(font_dir, box.fontname)
-                for char in font_box.chars:
+            extracted_fonts = [*font_dir.glob("*.ttf"), *font_dir.glob("*.otf")]
+            if extracted_fonts:
+                font_mapping = self.create_mapping_fontname(font_dir)
+                for box in boxes:
+                    font_path = find_font_path(font_mapping, FontName(box.fontname))
+                    if font_path is None:
+                        warnings.warn(
+                            f"No extracted font matches PDF font name: {box.fontname}; "
+                            "preserving original pdfplumber bounding box.",
+                            RuntimeWarning,
+                            stacklevel=2,
+                        )
+                        continue
+                    try:
+                        font_box = _load_font_info_cached(font_path.as_posix())
+                    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                        warnings.warn(
+                            f"Could not load metrics for PDF font {box.fontname!r}: {exc}; "
+                            "preserving original pdfplumber bounding box.",
+                            RuntimeWarning,
+                            stacklevel=2,
+                        )
+                        continue
+                    for char in font_box.chars:
                     if char.char == box.label:
                         x_min_px = Pt2Px(
                             pt=Em2Pt(

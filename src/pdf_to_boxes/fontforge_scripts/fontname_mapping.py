@@ -18,7 +18,16 @@ def main():
     )
     for path in font_paths:
         font = fontforge.open(path.as_posix())
-        output[path.as_posix()] = font.familyname
+        aliases = {
+            name.strip()
+            for name in (
+                getattr(font, "fontname", ""),
+                getattr(font, "fullname", ""),
+                getattr(font, "familyname", ""),
+            )
+            if name and name.strip()
+        }
+        output[path.as_posix()] = sorted(aliases)
 
     Path(args.output).write_text(json.dumps(output, indent=2))
 
