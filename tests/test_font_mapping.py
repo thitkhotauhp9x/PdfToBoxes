@@ -1,3 +1,4 @@
+import base64
 import shutil
 import tempfile
 import unittest
@@ -145,9 +146,13 @@ class ConvertFallbackTests(unittest.TestCase):
 )
 class EmbeddedPdfIntegrationTests(unittest.TestCase):
     def test_subset_tahoma_bold_pdf_converts_to_nonempty_png(self):
-        fixture = Path(__file__).parent / "fixtures" / "embedded-tahoma-bold.pdf"
-        self.assertTrue(fixture.is_file(), f"Missing fixture: {fixture}")
+        encoded_fixture = (
+            Path(__file__).parent / "fixtures" / "embedded-tahoma-bold.pdf.b64"
+        )
+        self.assertTrue(encoded_fixture.is_file(), f"Missing fixture: {encoded_fixture}")
         with tempfile.TemporaryDirectory() as temp_dir:
+            fixture = Path(temp_dir) / "embedded-tahoma-bold.pdf"
+            fixture.write_bytes(base64.b64decode(encoded_fixture.read_text().strip()))
             output = Path(temp_dir) / "embedded-tahoma-bold.png"
             converter = PdfToBoxes(fixture, output_path=output)
             converter.convert()
