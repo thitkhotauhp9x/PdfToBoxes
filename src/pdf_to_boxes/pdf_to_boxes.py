@@ -24,7 +24,7 @@ from pdf_to_boxes.models.units.px import Px
 
 def normalize_font_name(font_name: str) -> str:
     """Normalize PDF subset names and FontForge family names for matching."""
-    without_subset = re.sub(r"^[A-Z]{6}\+", "", font_name)
+    without_subset = re.sub(r"^[A-Z]{6}\\+", "", font_name)
     return re.sub(r"[^a-z0-9]", "", without_subset.casefold())
 
 
@@ -46,7 +46,9 @@ def find_font_path(
         matches.clear()
         for font_path, mapped_names in mapping.items():
             aliases = (
-                mapped_names if isinstance(mapped_names, (list, tuple)) else [mapped_names]
+                mapped_names
+                if isinstance(mapped_names, (list, tuple))
+                else [mapped_names]
             )
             if len(aliases) > alias_index and normalize_font_name(
                 str(aliases[alias_index])
