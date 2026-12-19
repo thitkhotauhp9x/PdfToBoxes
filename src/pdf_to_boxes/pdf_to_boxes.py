@@ -35,9 +35,7 @@ def find_font_path(
     target = normalize_font_name(str(font_name))
     for font_path, mapped_names in mapping.items():
         aliases = (
-            mapped_names
-            if isinstance(mapped_names, (list, tuple))
-            else [mapped_names]
+            mapped_names if isinstance(mapped_names, (list, tuple)) else [mapped_names]
         )
         if any(normalize_font_name(str(alias)) == target for alias in aliases):
             return Path(font_path)
@@ -136,8 +134,13 @@ class PdfToBoxes:
         with tempfile.NamedTemporaryFile(suffix=".output.json") as temp_file:
             subprocess.run(
                 [
-                    "fontforge", "-script", script_path.as_posix(), "-d",
-                    font_dir.as_posix(), "-o", temp_file.name,
+                    "fontforge",
+                    "-script",
+                    script_path.as_posix(),
+                    "-d",
+                    font_dir.as_posix(),
+                    "-o",
+                    temp_file.name,
                 ],
                 check=True,
             )
@@ -151,8 +154,13 @@ class PdfToBoxes:
         with tempfile.NamedTemporaryFile(suffix=".output.json") as temp_file:
             subprocess.run(
                 [
-                    "fontforge", "-script", script_path.as_posix(), "-f",
-                    font_path.as_posix(), "-o", temp_file.name,
+                    "fontforge",
+                    "-script",
+                    script_path.as_posix(),
+                    "-f",
+                    font_path.as_posix(),
+                    "-o",
+                    temp_file.name,
                 ],
                 check=True,
             )
@@ -163,9 +171,7 @@ class PdfToBoxes:
     def convert(self) -> Path:
         boxes = self.read()
         with self.extract_font() as font_dir:
-            extracted_fonts = sorted(
-                [*font_dir.glob("*.ttf"), *font_dir.glob("*.otf")]
-            )
+            extracted_fonts = sorted([*font_dir.glob("*.ttf"), *font_dir.glob("*.otf")])
             if not extracted_fonts:
                 warnings.warn(
                     "No embedded TTF/OTF fonts were extracted; "
