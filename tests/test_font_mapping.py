@@ -94,7 +94,9 @@ class ConvertFallbackTests(unittest.TestCase):
             (result.x.value, result.y.value, result.w.value, result.h.value),
             (10, 20, 30, 40),
         )
-        self.assertTrue(any("No extracted font matches" in str(w.message) for w in caught))
+        self.assertTrue(
+            any("No extracted font matches" in str(w.message) for w in caught)
+        )
 
     def test_font_metric_failure_warns_and_preserves_original_box(self):
         mapping = {FontPath("/fonts/embedded.ttf"): ["Tahoma-Bold"]}
