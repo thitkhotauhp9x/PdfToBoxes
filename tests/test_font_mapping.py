@@ -1,3 +1,4 @@
+import shutil
 import tempfile
 import unittest
 import warnings
@@ -5,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from pdf_to_boxes.models.box import Box
+from pdf_to_boxes.models.font_box import FontBox
 from pdf_to_boxes.models.units.font_name import FontName
 from pdf_to_boxes.models.units.font_path import FontPath
 from pdf_to_boxes.models.units.px import Px
@@ -15,18 +17,15 @@ class FontMappingTests(unittest.TestCase):
     def test_normalizes_subset_prefix_and_separators(self):
         self.assertEqual(normalize_font_name("AAAAAA+Tahoma-Bold"), "tahomabold")
 
-    def test_matches_any_font_alias(self):
+    def test_matches_postscript_full_and_family_aliases(self):
         mapping = {
-            FontPath("/fonts/tahoma.ttf"): [
-                "Tahoma",
-                "Tahoma-Bold",
-                "Tahoma Bold",
-            ]
+            FontPath("/fonts/tahoma.ttf"): ["Tahoma", "Tahoma-Bold", "Tahoma Bold"]
         }
-        self.assertEqual(
-            find_font_path(mapping, FontName("AAAAAA+Tahoma-Bold")),
-            Path("/fonts/tahoma.ttf"),
-        )
+        for name in ("AAAAAA+Tahoma-Bold", "Tahoma Bold", "Tahoma"):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    find_font_path(mapping, FontName(name)), Path("/fonts/tahoma.ttf")
+                )
 
     def test_supports_legacy_single_name_mapping(self):
         mapping = {FontPath("/fonts/georgia.ttf"): FontName("Georgia")}
@@ -41,80 +40,119 @@ class FontMappingTests(unittest.TestCase):
 
 class ConvertFallbackTests(unittest.TestCase):
     def setUp(self):
-        self.original_box = Box(
-            x=Px(10),
-            y=Px(20),
-            w=Px(30),
-            h=Px(40),
-            label="A",
-            fontname="AAAAAA+Tahoma-Bold",
-            font_size=12,
-        )
         self.converter = PdfToBoxes(Path("input.pdf"))
 
-    def _run_convert_with_mapping(self, mapping, font_loader=None):
+    def _box(self, fontname="AAAAAA+Tahoma-Bold", label="A"):
+        return Box(
+            x=Px(10), y=Px(20), w=Px(30), h=Px(40),
+            label=label, fontname=fontname, font_size=12,
+        )
+
+    def _run_convert(self, boxes, mapping, loader=None, extracted=True):
         with tempfile.TemporaryDirectory() as temp_dir:
             font_dir = Path(temp_dir)
-            (font_dir / "embedded.ttf").touch()
-            captured_boxes = []
-
-            self.converter.read = lambda: [self.original_box]
-            self.converter.debug_boxes = lambda _page, boxes: (
-                captured_boxes.extend(boxes) or Path("output.png")
+            if extracted:
+                (font_dir / "embedded.ttf").touch()
+            captured = []
+            self.converter.read = lambda: boxes
+            self.converter.debug_boxes = lambda _page, result: (
+                captured.extend(result) or Path("output.png")
             )
-
             with (
                 patch.object(self.converter, "extract_font") as extract_font,
                 patch.object(
-                    self.converter,
-                    "create_mapping_fontname",
-                    return_value=mapping,
-                ),
-                patch(
-                    "pdf_to_boxes.pdf_to_boxes._load_font_info_cached"
-                ) as load_metrics,
+                    self.converter, "create_mapping_fontname", return_value=mapping
+                ) as create_map,
+                patch.object(self.converter, "load_font_info") as load_info,
             ):
                 extract_font.return_value.__enter__.return_value = font_dir
-                if font_loader is None:
-                    load_metrics.side_effect = AssertionError(
-                        "Font metrics should not be loaded"
-                    )
+                if isinstance(loader, BaseException):
+                    load_info.side_effect = loader
                 else:
-                    load_metrics.side_effect = font_loader
-                self.converter.convert()
-
-            return captured_boxes[0]
+                    load_info.return_value = loader
+                with warnings.catch_warnings(record=True) as caught:
+                    warnings.simplefilter("always")
+                    self.converter.convert()
+            return captured, caught, create_map, load_info
 
     def test_unmatched_font_warns_and_preserves_original_box(self):
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            result = self._run_convert_with_mapping({})
-
+        boxes, caught, _, load_info = self._run_convert([self._box()], {})
         self.assertEqual(
-            (result.x.value, result.y.value, result.w.value, result.h.value),
+            (boxes[0].x.value, boxes[0].y.value, boxes[0].w.value, boxes[0].h.value),
             (10, 20, 30, 40),
         )
         self.assertTrue(
             any("No extracted font matches" in str(w.message) for w in caught)
         )
+        load_info.assert_not_called()
 
     def test_font_metric_failure_warns_and_preserves_original_box(self):
         mapping = {FontPath("/fonts/embedded.ttf"): ["Tahoma-Bold"]}
-
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            result = self._run_convert_with_mapping(
-                mapping,
-                font_loader=OSError("font metrics unavailable"),
-            )
-
+        boxes, caught, _, _ = self._run_convert(
+            [self._box()], mapping, loader=OSError("metrics unavailable")
+        )
         self.assertEqual(
-            (result.x.value, result.y.value, result.w.value, result.h.value),
+            (boxes[0].x.value, boxes[0].y.value, boxes[0].w.value, boxes[0].h.value),
             (10, 20, 30, 40),
         )
         self.assertTrue(
             any("Could not load metrics" in str(w.message) for w in caught)
         )
+
+    def test_no_extracted_fonts_warns_and_preserves_original_box(self):
+        boxes, caught, create_map, load_info = self._run_convert(
+            [self._box()], {}, extracted=False
+        )
+        self.assertEqual(boxes[0].w.value, 30)
+        self.assertTrue(
+            any("No embedded TTF/OTF fonts" in str(w.message) for w in caught)
+        )
+        create_map.assert_not_called()
+        load_info.assert_not_called()
+
+    def test_mapping_and_metrics_are_loaded_once_per_conversion(self):
+        mapping = {FontPath("/fonts/embedded.ttf"): ["Tahoma-Bold"]}
+        metrics = FontBox.model_validate(
+            {
+                "em": 1000,
+                "ascent": 800,
+                "chars": [
+                    {
+                        "char": "A",
+                        "unicode": 65,
+                        "box": {
+                            "x_min": 0,
+                            "y_min": 0,
+                            "x_max": 600,
+                            "y_max": 700,
+                        },
+                    }
+                ],
+            }
+        )
+        boxes, _, create_map, load_info = self._run_convert(
+            [self._box(), self._box()], mapping, loader=metrics
+        )
+        self.assertEqual(len(boxes), 2)
+        create_map.assert_called_once()
+        load_info.assert_called_once()
+        self.assertNotEqual(boxes[0].w.value, 30)
+
+
+@unittest.skipUnless(
+    shutil.which("mutool") and shutil.which("fontforge"),
+    "mutool and FontForge are required for embedded-font integration tests",
+)
+class EmbeddedPdfIntegrationTests(unittest.TestCase):
+    def test_subset_tahoma_bold_pdf_converts_to_nonempty_png(self):
+        fixture = Path(__file__).parent / "fixtures" / "embedded-tahoma-bold.pdf"
+        self.assertTrue(fixture.is_file(), f"Missing fixture: {fixture}")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "embedded-tahoma-bold.png"
+            converter = PdfToBoxes(fixture, output_path=output)
+            converter.convert()
+            self.assertTrue(output.is_file())
+            self.assertGreater(output.stat().st_size, 0)
 
 
 if __name__ == "__main__":
