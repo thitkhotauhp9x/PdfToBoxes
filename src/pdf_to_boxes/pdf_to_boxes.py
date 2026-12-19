@@ -118,7 +118,7 @@ class PdfToBoxes:
         )
 
     @contextmanager
-    def extract_font(self) -> Generator[Path, None, None]:
+    def extract_font(self) -> Generator[Path]:
         with tempfile.TemporaryDirectory() as temp_dir:
             subprocess.run(
                 ["mutool", "extract", self.file_path.resolve().as_posix()],
