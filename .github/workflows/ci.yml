@@ -8,6 +8,10 @@ on:
   schedule:
     - cron: "23 3 * * 1"
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Update Poetry Lockfile"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
