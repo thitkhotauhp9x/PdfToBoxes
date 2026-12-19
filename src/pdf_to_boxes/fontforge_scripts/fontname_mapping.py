@@ -26,13 +26,10 @@ def main():
                 getattr(font, "familyname", ""),
             )
             # Preserve semantic priority; deduplicate without reordering.
-            output[path.as_posix()] = list(
-                dict.fromkeys(
-                    name.strip()
-                    for name in aliases
-                    if isinstance(name, str) and name.strip()
-                )
-            )
+            # Keep empty slots so each alias retains its semantic priority.
+            output[path.as_posix()] = [
+                name.strip() if isinstance(name, str) else "" for name in aliases
+            ]
         finally:
             font.close()
 
