@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate (Python 3.13)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: poetry
+          cache-dependency-path: poetry.lock
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes mupdf-tools fontforge
+
+      - name: Install Poetry
+        run: pipx install poetry==2.2.1
+
+      - name: Validate project and lock file
+        run: poetry check --lock
+
+      - name: Install dependencies
+        run: poetry install --no-interaction
+
+      - name: Compile source
+        run: poetry run python -m compileall -q src
+
+      - name: Smoke test package import
+        run: poetry run python -c "import pdf_to_boxes; print('Package import: OK')"
+
+      - name: Smoke test CLI
+        run: poetry run python -m pdf_to_boxes.main --help
+
+      - name: Build distributions
+        run: poetry build
