@@ -153,9 +153,7 @@ class PdfToBoxes:
     @staticmethod
     def load_font_info(font_path: Path) -> FontBox[float]:
         script_path = (
-            Path(__file__).resolve().parent
-            / "fontforge_scripts"
-            / "font_info.py"
+            Path(__file__).resolve().parent / "fontforge_scripts" / "font_info.py"
         )
         with tempfile.NamedTemporaryFile(suffix=".output.json") as temp_file:
             subprocess.run(
@@ -223,14 +221,17 @@ class PdfToBoxes:
                         box.w = x_max_px - x_min_px
                         box.h = y_max_px - y_min_px
                         box.x += x_min_px
-                        box.y += Pt2Px(
-                            pt=Em2Pt(
-                                em=Em(font_box.ascent),
-                                font_size=box.font_size,
-                                em_size=Em(font_box.em),
-                            ),
-                            dpi=self.resolution,
-                        ) - y_max_px
+                        box.y += (
+                            Pt2Px(
+                                pt=Em2Pt(
+                                    em=Em(font_box.ascent),
+                                    font_size=box.font_size,
+                                    em_size=Em(font_box.em),
+                                ),
+                                dpi=self.resolution,
+                            )
+                            - y_max_px
+                        )
                         break
 
         return self.debug_boxes(self.page_index, boxes)
