@@ -48,6 +48,8 @@ jobs:
           poetry run python -c "import pdf_to_boxes; print('Package import: OK')"
       - name: Smoke test CLI
         run: poetry run python -m pdf_to_boxes.main --help
+      - name: Run unit tests
+        run: poetry run python -m unittest discover -s tests -v
       - name: Build distributions
         run: poetry build
 
