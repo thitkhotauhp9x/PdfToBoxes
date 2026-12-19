@@ -24,7 +24,7 @@ from pdf_to_boxes.models.units.px import Px
 
 def normalize_font_name(font_name: str) -> str:
     """Normalize PDF subset names and FontForge family names for matching."""
-    without_subset = re.sub(r"^[A-Z]{6}\\+", "", font_name)
+    without_subset = re.sub(r"^[A-Z]{6}\+", "", font_name)
     return re.sub(r"[^a-z0-9]", "", without_subset.casefold())
 
 
