@@ -69,4 +69,20 @@ if docker compose run --rm pdf-to-boxes --file-path /input/does-not-exist.pdf --
 fi
 test ! -e "$output_dir/should-not-exist.png"
 
+printf '\n== Pull and smoke-test published GHCR image ==\n'
+published_image="${PDF_TO_BOXES_PUBLISHED_IMAGE:-ghcr.io/thitkhotauhp9x/pdftoboxes:v0.1.0}"
+ghcr_output_dir="$output_dir/ghcr"
+mkdir -p "$ghcr_output_dir"
+docker pull "$published_image"
+ghcr_input="$repo_root/tests/fixtures/smoke.pdf"
+ghcr_before="$(sha256_file "$ghcr_input")"
+docker run --rm \
+  -v "$repo_root/tests/fixtures:/input:ro" \
+  -v "$ghcr_output_dir:/output" \
+  "$published_image" \
+  --file-path /input/smoke.pdf \
+  --output-path /output/smoke.boxes.png
+test -s "$ghcr_output_dir/smoke.boxes.png"
+test "$(file -b --mime-type "$ghcr_output_dir/smoke.boxes.png")" = "image/png"
+test "$ghcr_before" = "$(sha256_file "$ghcr_input")"
 printf '\nDocker integration tests: PASS\n'
