@@ -2,7 +2,7 @@ import argparse
 import json
 from pathlib import Path
 
-import fontforge
+import fontforge  # pylint: disable=import-error
 
 
 def main():
