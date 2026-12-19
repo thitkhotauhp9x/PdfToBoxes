@@ -149,6 +149,16 @@ class ConvertFallbackTests(unittest.TestCase):
     "mutool and FontForge are required for embedded-font integration tests",
 )
 class EmbeddedPdfIntegrationTests(unittest.TestCase):
+    def test_original_uml_pdf_converts_to_nonempty_png(self):
+        source_pdf = Path(__file__).parent / "uml.pdf"
+        self.assertTrue(source_pdf.is_file(), f"Missing original PDF: {source_pdf}")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "uml.png"
+            converter = PdfToBoxes(source_pdf, output_path=output)
+            converter.convert()
+            self.assertTrue(output.is_file())
+            self.assertGreater(output.stat().st_size, 0)
+
     def test_subset_tahoma_bold_pdf_converts_to_nonempty_png(self):
         encoded_fixture = (
             Path(__file__).parent / "fixtures" / "embedded-tahoma-bold.pdf.b64"
