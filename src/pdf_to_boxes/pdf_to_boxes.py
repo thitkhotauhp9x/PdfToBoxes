@@ -37,10 +37,14 @@ def find_font_path(
 
     # FontForge aliases are ordered: PostScript name, full name, family name.
     # Legacy scalar mappings are treated as a highest-priority exact name.
-    max_alias_count = max(
-        (len(names) if isinstance(names, (list, tuple)) else 1)
-        for names in mapping.values()
-    ) if mapping else 0
+    max_alias_count = (
+        max(
+            (len(names) if isinstance(names, (list, tuple)) else 1)
+            for names in mapping.values()
+        )
+        if mapping
+        else 0
+    )
 
     for alias_index in range(max_alias_count):
         matches.clear()
