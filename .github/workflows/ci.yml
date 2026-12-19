@@ -26,16 +26,14 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-          cache: poetry
-          cache-dependency-path: poetry.lock
+
+      - name: Install Poetry
+        run: python -m pip install --upgrade pip poetry==2.2.1
 
       - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install --yes mupdf-tools fontforge
-
-      - name: Install Poetry
-        run: pipx install poetry==2.2.1
 
       - name: Validate project and lock file
         run: poetry check --lock
