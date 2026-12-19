@@ -35,7 +35,11 @@ def find_font_path(
 ) -> Path | None:
     target = normalize_font_name(str(font_name))
     for font_path, mapped_names in mapping.items():
-        aliases = (\n            mapped_names\n            if isinstance(mapped_names, (list, tuple))\n            else [mapped_names]\n        )
+        aliases = (
+            mapped_names
+            if isinstance(mapped_names, (list, tuple))
+            else [mapped_names]
+        )
         if any(normalize_font_name(str(alias)) == target for alias in aliases):
             return Path(font_path)
     return None

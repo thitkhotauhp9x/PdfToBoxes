@@ -71,9 +71,6 @@ class ConvertFallbackTests(unittest.TestCase):
                     return_value=mapping,
                 ),
                 patch(
-                    "pdf_to_boxes.pdf_to_boxes._load_font_info_cached",
-                    side_effect=font_loader,
-                ) if font_loader else patch(
                     "pdf_to_boxes.pdf_to_boxes._load_font_info_cached"
                 ) as load_metrics,
             ):
@@ -82,6 +79,8 @@ class ConvertFallbackTests(unittest.TestCase):
                     load_metrics.side_effect = AssertionError(
                         "Font metrics should not be loaded"
                     )
+                else:
+                    load_metrics.side_effect = font_loader
                 self.converter.convert()
 
             return captured_boxes[0]
