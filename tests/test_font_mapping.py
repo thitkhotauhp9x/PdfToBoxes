@@ -45,8 +45,13 @@ class ConvertFallbackTests(unittest.TestCase):
 
     def _box(self, fontname="AAAAAA+Tahoma-Bold", label="A"):
         return Box(
-            x=Px(10), y=Px(20), w=Px(30), h=Px(40),
-            label=label, fontname=fontname, font_size=12,
+            x=Px(10),
+            y=Px(20),
+            w=Px(30),
+            h=Px(40),
+            label=label,
+            fontname=fontname,
+            font_size=12,
         )
 
     def _run_convert(self, boxes, mapping, loader=None, extracted=True):
@@ -96,9 +101,7 @@ class ConvertFallbackTests(unittest.TestCase):
             (boxes[0].x.value, boxes[0].y.value, boxes[0].w.value, boxes[0].h.value),
             (10, 20, 30, 40),
         )
-        self.assertTrue(
-            any("Could not load metrics" in str(w.message) for w in caught)
-        )
+        self.assertTrue(any("Could not load metrics" in str(w.message) for w in caught))
 
     def test_no_extracted_fonts_warns_and_preserves_original_box(self):
         boxes, caught, create_map, load_info = self._run_convert(
