@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import ImageDraw
 import pdfplumber
+from PIL import ImageDraw
 
 from pdf_to_boxes.models.box import Box
 from pdf_to_boxes.models.font_box import FontBox
