@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: "23 3 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -53,3 +55,87 @@ jobs:
 
       - name: Build distributions
         run: poetry build
+
+  quality:
+    name: Code Quality (Ruff, Mypy, Pylint)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Poetry and project dependencies
+        run: |
+          python -m pip install --upgrade pip poetry==2.2.1
+          poetry install --no-interaction
+
+      - name: Install quality tools
+        run: |
+          poetry run python -m pip install \
+            "ruff>=0.9,<1" \
+            "mypy>=1.14,<2" \
+            "pylint>=3.3,<5"
+
+      - name: Ruff lint
+        run: poetry run ruff check src tests
+
+      - name: Ruff format check
+        run: poetry run ruff format --check src tests
+
+      - name: Mypy
+        run: poetry run mypy src/pdf_to_boxes
+
+      - name: Pylint
+        run: poetry run pylint --fail-under=7.0 src/pdf_to_boxes
+
+  security:
+    name: Security (Bandit, pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Poetry and project dependencies
+        run: |
+          python -m pip install --upgrade pip poetry==2.2.1
+          poetry install --no-interaction
+
+      - name: Install security tools
+        run: |
+          poetry run python -m pip install \
+            "bandit>=1.8,<2" \
+            "pip-audit>=2.7,<3"
+
+      - name: Bandit - Python security analysis
+        run: poetry run bandit -r src -ll
+
+      - name: pip-audit - dependency vulnerability scan
+        run: poetry run pip-audit
+
+  codeql:
+    name: CodeQL Security Analysis
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: python
+
+      - name: Analyze with CodeQL
+        uses: github/codeql-action/analyze@v3
