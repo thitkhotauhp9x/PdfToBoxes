@@ -109,16 +109,15 @@ class ConvertFallbackTests(unittest.TestCase):
                     self.converter.convert()
             return captured, caught, create_map, load_info
 
-    def test_empty_character_list_emits_clear_warning(self):
+    def test_empty_character_list_emits_clear_one_based_page_warning(self):
+        self.converter.page_index = 2
         boxes, caught, create_map, load_info = self._run_convert(
             [], {}, extracted=False
         )
         self.assertEqual(boxes, [])
         self.assertTrue(
-            any(
-                "No character bounding boxes were detected" in str(w.message)
-                for w in caught
-            )
+            any("No character bounding boxes were detected on PDF page 3" in str(w.message)
+                for w in caught)
         )
         create_map.assert_not_called()
         load_info.assert_not_called()
