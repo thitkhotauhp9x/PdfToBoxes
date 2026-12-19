@@ -7,16 +7,15 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-import pdfplumber
-
 from PIL import ImageDraw
+import pdfplumber
 
 from pdf_to_boxes.models.box import Box
 from pdf_to_boxes.models.font_box import FontBox
-from pdf_to_boxes.models.units.font_path import FontPath
-from pdf_to_boxes.models.units.font_name import FontName
 from pdf_to_boxes.models.units.em import Em
 from pdf_to_boxes.models.units.em2pt import Em2Pt
+from pdf_to_boxes.models.units.font_name import FontName
+from pdf_to_boxes.models.units.font_path import FontPath
 from pdf_to_boxes.models.units.pt import Pt
 from pdf_to_boxes.models.units.pt2px import Pt2Px
 from pdf_to_boxes.models.units.px import Px
@@ -49,7 +48,7 @@ class PdfToBoxes:
         boxes: list[Box[Px]] = []
         pdf = pdfplumber.open(self.file_path.as_posix())
         page = pdf.pages[self.page_index]
-        image = page.to_image(resolution=self.resolution)
+        page.to_image(resolution=self.resolution)
 
         for char in page.objects["char"]:
             box: Box[Px] = Box(
@@ -84,7 +83,7 @@ class PdfToBoxes:
         )
 
     @contextmanager
-    def extract_font(self) -> Generator[Path, None, None]:
+    def extract_font(self) -> Generator[Path]:
         with tempfile.TemporaryDirectory() as temp_dir:
             subprocess.run(
                 ["mutool", "extract", self.file_path.as_posix()], cwd=temp_dir
