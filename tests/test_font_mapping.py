@@ -116,8 +116,11 @@ class ConvertFallbackTests(unittest.TestCase):
         )
         self.assertEqual(boxes, [])
         self.assertTrue(
-            any("No character bounding boxes were detected on PDF page 3" in str(w.message)
-                for w in caught)
+            any(
+                "No character bounding boxes were detected on PDF page 3"
+                in str(w.message)
+                for w in caught
+            )
         )
         create_map.assert_not_called()
         load_info.assert_not_called()
