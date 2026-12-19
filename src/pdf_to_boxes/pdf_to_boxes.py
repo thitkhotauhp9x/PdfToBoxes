@@ -117,7 +117,8 @@ class PdfToBoxes:
                     f"for a {len(pdf.pages)}-page PDF"
                 )
             image = pdf.pages[page_index].to_image(resolution=self.resolution)
-            draw = ImageDraw.Draw(image.original)
+            # PageImage.save() writes the annotated layer, not the original render.
+            draw = ImageDraw.Draw(image.annotated)
             for box in boxes:
                 self.draw_box(draw, box)
             image.save(output_path.as_posix())
