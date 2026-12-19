@@ -44,7 +44,8 @@ jobs:
       - name: Compile source
         run: poetry run python -m compileall -q src
       - name: Smoke test package import
-        run: poetry run python -c 'import pdf_to_boxes; print("Package import: OK")'
+        run: |
+          poetry run python -c "import pdf_to_boxes; print('Package import: OK')"
       - name: Smoke test CLI
         run: poetry run python -m pdf_to_boxes.main --help
       - name: Build distributions
