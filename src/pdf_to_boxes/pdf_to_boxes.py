@@ -117,7 +117,8 @@ class PdfToBoxes:
                     f"for a {len(pdf.pages)}-page PDF"
                 )
             image = pdf.pages[page_index].to_image(resolution=self.resolution)
-            draw = ImageDraw.Draw(image.original)
+            # PageImage.save() writes the annotated layer, not the original render.
+            draw = ImageDraw.Draw(image.annotated)
             for box in boxes:
                 self.draw_box(draw, box)
             image.save(output_path.as_posix())
@@ -194,6 +195,15 @@ class PdfToBoxes:
 
     def convert(self) -> Path:
         boxes = self.read()
+        if not boxes:
+            warnings.warn(
+                "No character bounding boxes were detected on PDF page "
+                f"{self.page_index + 1}; the output PNG will contain no annotations. "
+                "The page may contain only images or vector outlines instead of "
+                "extractable text.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
         with self.extract_font() as font_dir:
             extracted_fonts = sorted([*font_dir.glob("*.ttf"), *font_dir.glob("*.otf")])
             if not extracted_fonts:
