@@ -2,7 +2,7 @@ import argparse
 import json
 from pathlib import Path
 
-import fontforge  # type: ignore
+import fontforge
 
 
 def main():
