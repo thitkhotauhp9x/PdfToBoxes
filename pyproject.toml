@@ -3,6 +3,7 @@ name = "pdf-to-boxes"
 version = "0.1.0"
 description = "Extract text and font bounding boxes from PDF pages."
 classifiers = ["Programming Language :: Python :: 3.13"]
+keywords = ["pdf", "bounding-box", "font-metrics"]
 authors = [
     {name = "manhdt",email = "thitkhotau.no1@gmail.com"}
 ]
