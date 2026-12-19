@@ -41,7 +41,7 @@ class FontMappingTests(unittest.TestCase):
 
     def test_postscript_name_takes_priority_over_earlier_family_match(self):
         mapping = {
-            FontPath("/fonts/arial.ttf"): ["Arial", "Arial Regular", "Arial"],
+            FontPath("/fonts/arial.ttf"): ["ArialMT", "Arial Regular", "Arial"],
             FontPath("/fonts/arial-bold.ttf"): [
                 "Arial-Bold",
                 "Arial Bold",
@@ -55,7 +55,7 @@ class FontMappingTests(unittest.TestCase):
 
     def test_ambiguous_family_name_returns_none(self):
         mapping = {
-            FontPath("/fonts/arial.ttf"): ["Arial", "Arial Regular", "Arial"],
+            FontPath("/fonts/arial.ttf"): ["ArialMT", "Arial Regular", "Arial"],
             FontPath("/fonts/arial-bold.ttf"): [
                 "Arial-Bold",
                 "Arial Bold",
