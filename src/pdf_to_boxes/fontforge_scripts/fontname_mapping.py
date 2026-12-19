@@ -2,25 +2,41 @@ import argparse
 import json
 from pathlib import Path
 
-import fontforge
+import fontforge  # pylint: disable=import-error
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("-d", "--dir", default=".", help="Font dir")
     parser.add_argument("-o", "--output", default="output.json", help="Output file")
-
     args = parser.parse_args()
+
     font_dir = Path(args.dir)
     output = {}
     font_paths = sorted(
-        [*font_dir.glob("*.ttf"), *font_dir.glob("*.otf")], key=lambda path: path.name
+        [*font_dir.glob("*.ttf"), *font_dir.glob("*.otf")],
+        key=lambda path: path.name,
     )
     for path in font_paths:
         font = fontforge.open(path.as_posix())
-        output[path.as_posix()] = font.familyname
+        try:
+            aliases = (
+                getattr(font, "fontname", ""),
+                getattr(font, "fullname", ""),
+                getattr(font, "familyname", ""),
+            )
+            # Preserve semantic priority; deduplicate without reordering.
+            # Keep empty slots so each alias retains its semantic priority.
+            output[path.as_posix()] = [
+                name.strip() if isinstance(name, str) else "" for name in aliases
+            ]
+        finally:
+            font.close()
 
-    Path(args.output).write_text(json.dumps(output, indent=2))
+    Path(args.output).write_text(
+        json.dumps(output, indent=2),
+        encoding="utf-8",
+    )
 
 
 if __name__ == "__main__":
