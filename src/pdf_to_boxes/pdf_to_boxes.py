@@ -33,12 +33,28 @@ def find_font_path(
     font_name: FontName,
 ) -> Path | None:
     target = normalize_font_name(str(font_name))
-    for font_path, mapped_names in mapping.items():
-        aliases = (
-            mapped_names if isinstance(mapped_names, (list, tuple)) else [mapped_names]
-        )
-        if any(normalize_font_name(str(alias)) == target for alias in aliases):
-            return Path(font_path)
+    matches: list[Path] = []
+
+    # FontForge aliases are ordered: PostScript name, full name, family name.
+    # Legacy scalar mappings are treated as a highest-priority exact name.
+    max_alias_count = max(
+        (len(names) if isinstance(names, (list, tuple)) else 1)
+        for names in mapping.values()
+    ) if mapping else 0
+
+    for alias_index in range(max_alias_count):
+        matches.clear()
+        for font_path, mapped_names in mapping.items():
+            aliases = (
+                mapped_names if isinstance(mapped_names, (list, tuple)) else [mapped_names]
+            )
+            if len(aliases) > alias_index and normalize_font_name(
+                str(aliases[alias_index])
+            ) == target:
+                matches.append(Path(font_path))
+        if matches:
+            # Never select arbitrarily when the same-priority alias is ambiguous.
+            return matches[0] if len(matches) == 1 else None
     return None
 
 

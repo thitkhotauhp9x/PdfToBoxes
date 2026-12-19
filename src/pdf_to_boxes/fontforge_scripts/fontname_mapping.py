@@ -20,16 +20,19 @@ def main():
     for path in font_paths:
         font = fontforge.open(path.as_posix())
         try:
-            aliases = {
-                name.strip()
-                for name in (
-                    getattr(font, "fontname", ""),
-                    getattr(font, "fullname", ""),
-                    getattr(font, "familyname", ""),
+            aliases = (
+                getattr(font, "fontname", ""),
+                getattr(font, "fullname", ""),
+                getattr(font, "familyname", ""),
+            )
+            # Preserve semantic priority; deduplicate without reordering.
+            output[path.as_posix()] = list(
+                dict.fromkeys(
+                    name.strip()
+                    for name in aliases
+                    if isinstance(name, str) and name.strip()
                 )
-                if isinstance(name, str) and name.strip()
-            }
-            output[path.as_posix()] = sorted(aliases)
+            )
         finally:
             font.close()
 

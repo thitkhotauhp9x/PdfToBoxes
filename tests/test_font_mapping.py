@@ -39,6 +39,31 @@ class FontMappingTests(unittest.TestCase):
     def test_unmatched_font_returns_none(self):
         self.assertIsNone(find_font_path({}, FontName("AAAAAA+Tahoma-Bold")))
 
+    def test_postscript_name_takes_priority_over_earlier_family_match(self):
+        mapping = {
+            FontPath("/fonts/arial.ttf"): ["Arial", "Arial Regular", "Arial"],
+            FontPath("/fonts/arial-bold.ttf"): [
+                "Arial-Bold",
+                "Arial Bold",
+                "Arial",
+            ],
+        }
+        self.assertEqual(
+            find_font_path(mapping, FontName("AAAAAA+Arial-Bold")),
+            Path("/fonts/arial-bold.ttf"),
+        )
+
+    def test_ambiguous_family_name_returns_none(self):
+        mapping = {
+            FontPath("/fonts/arial.ttf"): ["Arial", "Arial Regular", "Arial"],
+            FontPath("/fonts/arial-bold.ttf"): [
+                "Arial-Bold",
+                "Arial Bold",
+                "Arial",
+            ],
+        }
+        self.assertIsNone(find_font_path(mapping, FontName("Arial")))
+
 
 class ConvertFallbackTests(unittest.TestCase):
     def setUp(self):
