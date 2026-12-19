@@ -200,54 +200,53 @@ class PdfToBoxes:
                         )
                         continue
                     for char in font_box.chars:
-                    if char.char == box.label:
-                        x_min_px = Pt2Px(
-                            pt=Em2Pt(
-                                em=Em(char.box.x_min),
-                                font_size=box.font_size,
-                                em_size=Em(font_box.em),
-                            ),
-                            dpi=self.resolution,
-                        )
-                        y_min_px = Pt2Px(
-                            pt=Em2Pt(
-                                em=Em(char.box.y_min),
-                                font_size=box.font_size,
-                                em_size=Em(font_box.em),
-                            ),
-                            dpi=self.resolution,
-                        )
-                        x_max_px = Pt2Px(
-                            pt=Em2Pt(
-                                em=Em(char.box.x_max),
-                                font_size=box.font_size,
-                                em_size=Em(font_box.em),
-                            ),
-                            dpi=self.resolution,
-                        )
-                        y_max_px = Pt2Px(
-                            pt=Em2Pt(
-                                em=Em(char.box.y_max),
-                                font_size=box.font_size,
-                                em_size=Em(font_box.em),
-                            ),
-                            dpi=self.resolution,
-                        )
-
-                        box.w = x_max_px - x_min_px
-                        box.h = y_max_px - y_min_px
-                        box.x += x_min_px
-                        box.y += (
-                            Pt2Px(
+                        if char.char == box.label:
+                            x_min_px = Pt2Px(
                                 pt=Em2Pt(
-                                    em=Em(font_box.ascent),
+                                    em=Em(char.box.x_min),
                                     font_size=box.font_size,
                                     em_size=Em(font_box.em),
                                 ),
                                 dpi=self.resolution,
                             )
-                            - y_max_px
-                        )
-                        break
+                            y_min_px = Pt2Px(
+                                pt=Em2Pt(
+                                    em=Em(char.box.y_min),
+                                    font_size=box.font_size,
+                                    em_size=Em(font_box.em),
+                                ),
+                                dpi=self.resolution,
+                            )
+                            x_max_px = Pt2Px(
+                                pt=Em2Pt(
+                                    em=Em(char.box.x_max),
+                                    font_size=box.font_size,
+                                    em_size=Em(font_box.em),
+                                ),
+                                dpi=self.resolution,
+                            )
+                            y_max_px = Pt2Px(
+                                pt=Em2Pt(
+                                    em=Em(char.box.y_max),
+                                    font_size=box.font_size,
+                                    em_size=Em(font_box.em),
+                                ),
+                                dpi=self.resolution,
+                            )
+                            box.w = x_max_px - x_min_px
+                            box.h = y_max_px - y_min_px
+                            box.x += x_min_px
+                            box.y += (
+                                Pt2Px(
+                                    pt=Em2Pt(
+                                        em=Em(font_box.ascent),
+                                        font_size=box.font_size,
+                                        em_size=Em(font_box.em),
+                                    ),
+                                    dpi=self.resolution,
+                                )
+                                - y_max_px
+                            )
+                            break
 
         return self.debug_boxes(self.page_index, boxes)
