@@ -35,7 +35,7 @@ def find_font_path(
 ) -> Path | None:
     target = normalize_font_name(str(font_name))
     for font_path, mapped_names in mapping.items():
-        aliases = mapped_names if isinstance(mapped_names, (list, tuple)) else [mapped_names]
+        aliases = (\n            mapped_names\n            if isinstance(mapped_names, (list, tuple))\n            else [mapped_names]\n        )
         if any(normalize_font_name(str(alias)) == target for alias in aliases):
             return Path(font_path)
     return None
@@ -193,7 +193,8 @@ class PdfToBoxes:
                         font_box = _load_font_info_cached(font_path.as_posix())
                     except (OSError, ValueError, subprocess.SubprocessError) as exc:
                         warnings.warn(
-                            f"Could not load metrics for PDF font {box.fontname!r}: {exc}; "
+                            f"Could not load metrics for PDF font {box.fontname!r}: "
+                            f"{exc}; "
                             "preserving original pdfplumber bounding box.",
                             RuntimeWarning,
                             stacklevel=2,
