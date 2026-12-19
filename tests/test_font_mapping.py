@@ -7,6 +7,8 @@ import zlib
 from pathlib import Path
 from unittest.mock import patch
 
+from PIL import Image
+
 from pdf_to_boxes.models.box import Box
 from pdf_to_boxes.models.font_box import FontBox
 from pdf_to_boxes.models.units.font_name import FontName
@@ -107,6 +109,20 @@ class ConvertFallbackTests(unittest.TestCase):
                     self.converter.convert()
             return captured, caught, create_map, load_info
 
+    def test_empty_character_list_emits_clear_warning(self):
+        boxes, caught, create_map, load_info = self._run_convert(
+            [], {}, extracted=False
+        )
+        self.assertEqual(boxes, [])
+        self.assertTrue(
+            any(
+                "No character bounding boxes were detected" in str(w.message)
+                for w in caught
+            )
+        )
+        create_map.assert_not_called()
+        load_info.assert_not_called()
+
     def test_unmatched_font_warns_and_preserves_original_box(self):
         boxes, caught, _, load_info = self._run_convert([self._box()], {})
         self.assertEqual(
@@ -183,6 +199,17 @@ class EmbeddedPdfIntegrationTests(unittest.TestCase):
             converter.convert()
             self.assertTrue(output.is_file())
             self.assertGreater(output.stat().st_size, 0)
+            with Image.open(output) as image:
+                red_pixels = sum(
+                    1
+                    for red, green, blue, *_ in image.convert("RGB").getdata()
+                    if red > 180 and green < 100 and blue < 100
+                )
+            self.assertGreater(
+                red_pixels,
+                0,
+                "The UML preview must contain visible red bounding-box outlines.",
+            )
 
     def test_subset_tahoma_bold_pdf_converts_to_nonempty_png(self):
         encoded_fixture = (
