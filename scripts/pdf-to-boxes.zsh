@@ -27,16 +27,15 @@ pdf-to-boxes() {
   fi
 
   local input_file="${input_arg:A}"
-  local input_dir="${input_file:h}"
   local input_name="${input_file:t:r}"
-  local output_dir="${PDF_TO_BOXES_OUTPUT_DIR:-$input_dir}"
+  local output_dir="${PDF_TO_BOXES_OUTPUT_DIR:-${input_file:h}}"
   local image="${PDF_TO_BOXES_IMAGE:-ghcr.io/thitkhotauhp9x/pdftoboxes:v0.1.0}"
-  local output_file="$output_dir/$input_name.boxes.png"
 
   if ! mkdir -p "$output_dir"; then
     print -u2 "pdf-to-boxes: cannot create output directory: $output_dir"
     return 1
   fi
+  output_dir="${output_dir:A}"
 
   docker run --rm \
     -v "$input_file:/input/${input_file:t}:ro" \
