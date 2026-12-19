@@ -18,7 +18,13 @@ def main():
     )
     for path in font_paths:
         font = fontforge.open(path.as_posix())
-        output[path.as_posix()] = font.familyname
+        # PDF font names are commonly PostScript names, while familyname alone
+        # drops style information (for example, Tahoma-Bold -> Tahoma).
+        output[path.as_posix()] = [
+            font.fontname,
+            font.fullname,
+            font.familyname,
+        ]
 
     Path(args.output).write_text(json.dumps(output, indent=2))
 

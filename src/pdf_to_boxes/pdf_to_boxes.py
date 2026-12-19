@@ -1,8 +1,9 @@
 import json
+import logging
 import re
 import subprocess
 import tempfile
-from collections.abc import Generator, Mapping
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
@@ -21,29 +22,30 @@ from pdf_to_boxes.models.units.pt import Pt
 from pdf_to_boxes.models.units.pt2px import Pt2Px
 from pdf_to_boxes.models.units.px import Px
 
+LOGGER = logging.getLogger(__name__)
+
 
 def normalize_font_name(font_name: str) -> str:
-    """Normalize PDF subset names and FontForge family names for matching."""
+    """Normalize PDF subset names and common font naming variations."""
     without_subset = re.sub(r"^[A-Z]{6}\+", "", font_name)
     return re.sub(r"[^a-z0-9]", "", without_subset.casefold())
 
 
 def find_font_path(
-    mapping: Mapping[FontPath, FontName], font_name: FontName
+    mapping: Mapping[FontPath, str | Sequence[str]], font_name: FontName
 ) -> Path | None:
+    """Find an extracted font by any known FontForge name."""
     target = normalize_font_name(str(font_name))
-    for font_path, mapped_name in mapping.items():
-        if normalize_font_name(str(mapped_name)) == target:
+    for font_path, names in mapping.items():
+        candidates = (names,) if isinstance(names, str) else names
+        if any(normalize_font_name(str(name)) == target for name in candidates):
             return Path(font_path)
     return None
 
 
-@lru_cache
-def load_font_info(font_dir: Path, fontname: str) -> FontBox:
-    font_mapping = PdfToBoxes.create_mapping_fontname(font_dir)
-    font_path = find_font_path(font_mapping, FontName(fontname))
-    if font_path is None:
-        raise ValueError(f"No extracted font matches PDF font name: {fontname}")
+@lru_cache(maxsize=128)
+def load_font_info(font_path: Path) -> FontBox:
+    """Load glyph metrics once for each extracted font path."""
     return PdfToBoxes.load_font_info(font_path)
 
 
@@ -128,7 +130,8 @@ class PdfToBoxes:
             yield Path(temp_dir)
 
     @staticmethod
-    def create_mapping_fontname(font_dir: Path) -> Mapping[FontPath, FontName]:
+    def create_mapping_fontname(font_dir: Path) -> Mapping[FontPath, Sequence[str]]:
+        """Collect all useful font identifiers in a single FontForge pass."""
         script_path = (
             Path(__file__).resolve().parent
             / "fontforge_scripts"
@@ -147,8 +150,11 @@ class PdfToBoxes:
                 ],
                 check=True,
             )
-            temp_path = Path(temp_file.name)
-            return json.loads(temp_path.read_text())
+            raw_mapping = json.loads(Path(temp_file.name).read_text())
+        return {
+            FontPath(path): tuple(str(name) for name in names if name)
+            for path, names in raw_mapping.items()
+        }
 
     @staticmethod
     def load_font_info(font_path: Path) -> FontBox[float]:
@@ -168,70 +174,95 @@ class PdfToBoxes:
                 ],
                 check=True,
             )
-            temp_path = Path(temp_file.name)
-            return FontBox.model_validate_json(temp_path.read_text())
+            return FontBox.model_validate_json(Path(temp_file.name).read_text())
 
     def convert(self) -> Path:
         boxes = self.read()
 
         with self.extract_font() as font_dir:
-            extracted_fonts = [
-                *font_dir.glob("*.ttf"),
-                *font_dir.glob("*.otf"),
-            ]
-            for box in boxes:
-                if not extracted_fonts:
-                    break
-                font_box = load_font_info(font_dir, box.fontname)
-                for char in font_box.chars:
-                    if char.char == box.label:
-                        x_min_px = Pt2Px(
-                            pt=Em2Pt(
-                                em=Em(char.box.x_min),
-                                font_size=box.font_size,
-                                em_size=Em(font_box.em),
-                            ),
-                            dpi=self.resolution,
-                        )
-                        y_min_px = Pt2Px(
-                            pt=Em2Pt(
-                                em=Em(char.box.y_min),
-                                font_size=box.font_size,
-                                em_size=Em(font_box.em),
-                            ),
-                            dpi=self.resolution,
-                        )
-                        x_max_px = Pt2Px(
-                            pt=Em2Pt(
-                                em=Em(char.box.x_max),
-                                font_size=box.font_size,
-                                em_size=Em(font_box.em),
-                            ),
-                            dpi=self.resolution,
-                        )
-                        y_max_px = Pt2Px(
-                            pt=Em2Pt(
-                                em=Em(char.box.y_max),
-                                font_size=box.font_size,
-                                em_size=Em(font_box.em),
-                            ),
-                            dpi=self.resolution,
-                        )
+            extracted_fonts = sorted(
+                [*font_dir.glob("*.ttf"), *font_dir.glob("*.otf")]
+            )
+            if extracted_fonts:
+                font_mapping = self.create_mapping_fontname(font_dir)
+                warned_fonts: set[str] = set()
+                font_info_by_path: dict[Path, FontBox] = {}
 
-                        box.w = x_max_px - x_min_px
-                        box.h = y_max_px - y_min_px
-                        box.x += x_min_px
-                        box.y += (
-                            Pt2Px(
+                for box in boxes:
+                    font_path = find_font_path(font_mapping, FontName(box.fontname))
+                    if font_path is None:
+                        if box.fontname not in warned_fonts:
+                            LOGGER.warning(
+                                "No extracted font matches PDF font name %r; "
+                                "keeping pdfplumber bounding boxes for this font.",
+                                box.fontname,
+                            )
+                            warned_fonts.add(box.fontname)
+                        continue
+
+                    if font_path not in font_info_by_path:
+                        try:
+                            font_info_by_path[font_path] = load_font_info(font_path)
+                        except (ValueError, subprocess.CalledProcessError) as error:
+                            LOGGER.warning(
+                                "Could not load metrics for font %s (%s); "
+                                "keeping pdfplumber bounding boxes.",
+                                font_path.name,
+                                error,
+                            )
+                            warned_fonts.add(box.fontname)
+                            continue
+
+                    font_box = font_info_by_path[font_path]
+                    for char in font_box.chars:
+                        if char.char == box.label:
+                            x_min_px = Pt2Px(
                                 pt=Em2Pt(
-                                    em=Em(font_box.ascent),
+                                    em=Em(char.box.x_min),
                                     font_size=box.font_size,
                                     em_size=Em(font_box.em),
                                 ),
                                 dpi=self.resolution,
                             )
-                            - y_max_px
-                        )
-                        break
+                            y_min_px = Pt2Px(
+                                pt=Em2Pt(
+                                    em=Em(char.box.y_min),
+                                    font_size=box.font_size,
+                                    em_size=Em(font_box.em),
+                                ),
+                                dpi=self.resolution,
+                            )
+                            x_max_px = Pt2Px(
+                                pt=Em2Pt(
+                                    em=Em(char.box.x_max),
+                                    font_size=box.font_size,
+                                    em_size=Em(font_box.em),
+                                ),
+                                dpi=self.resolution,
+                            )
+                            y_max_px = Pt2Px(
+                                pt=Em2Pt(
+                                    em=Em(char.box.y_max),
+                                    font_size=box.font_size,
+                                    em_size=Em(font_box.em),
+                                ),
+                                dpi=self.resolution,
+                            )
+
+                            box.w = x_max_px - x_min_px
+                            box.h = y_max_px - y_min_px
+                            box.x += x_min_px
+                            box.y += (
+                                Pt2Px(
+                                    pt=Em2Pt(
+                                        em=Em(font_box.ascent),
+                                        font_size=box.font_size,
+                                        em_size=Em(font_box.em),
+                                    ),
+                                    dpi=self.resolution,
+                                )
+                                - y_max_px
+                            )
+                            break
 
         return self.debug_boxes(self.page_index, boxes)
