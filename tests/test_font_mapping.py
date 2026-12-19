@@ -196,14 +196,39 @@ class EmbeddedPdfIntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             output = Path(temp_dir) / "uml.png"
             converter = PdfToBoxes(source_pdf, output_path=output)
+            original_debug_boxes = converter.debug_boxes
+
+            def inspect_boxes(page_index, boxes):
+                xs = [box.x.value for box in boxes]
+                ys = [box.y.value for box in boxes]
+                rights = [(box.x + box.w).value for box in boxes]
+                bottoms = [(box.y + box.h).value for box in boxes]
+                print(
+                    "UML_BOX_DIAGNOSTICS",
+                    {
+                        "count": len(boxes),
+                        "x_min": min(xs, default=None),
+                        "y_min": min(ys, default=None),
+                        "x_max": max(rights, default=None),
+                        "y_max": max(bottoms, default=None),
+                    },
+                )
+                return original_debug_boxes(page_index, boxes)
+
+            converter.debug_boxes = inspect_boxes
             converter.convert()
             self.assertTrue(output.is_file())
             self.assertGreater(output.stat().st_size, 0)
             with Image.open(output) as image:
+                rgb = image.convert("RGB")
                 red_pixels = sum(
                     1
-                    for red, green, blue, *_ in image.convert("RGB").getdata()
+                    for red, green, blue, *_ in rgb.getdata()
                     if red > 180 and green < 100 and blue < 100
+                )
+                print(
+                    "UML_IMAGE_DIAGNOSTICS",
+                    {"size": image.size, "red_pixels": red_pixels},
                 )
             self.assertGreater(
                 red_pixels,
