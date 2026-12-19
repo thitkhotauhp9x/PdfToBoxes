@@ -5,7 +5,21 @@ helper="$repo_root/scripts/pdf-to-boxes.zsh"
 tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/pdf-to-boxes-zsh.XXXXXX")"
 trap 'rm -rf -- "$tmp_dir"' EXIT
 command -v zsh >/dev/null 2>&1 || { printf 'Zsh is required.\n' >&2; exit 127; }
-mkdir -p "$tmp_dir/mock-bin" "$tmp_dir/input folder" "$tmp_dir/output folder"
+# Keep the README copy/paste helper identical to the tested source file.
+python3 - "$repo_root/README.md" "$helper" <<'PY'
+from pathlib import Path
+import sys
+readme = Path(sys.argv[1]).read_text(encoding="utf-8")
+source = Path(sys.argv[2]).read_text(encoding="utf-8").rstrip()
+section = readme.split("Add this function to `~/.zshrc`:", 1)[1]
+start = section.index("```zsh") + len("```zsh")
+end = section.index("```", start)
+if section[start:end].strip() != source:
+    raise SystemExit("README Zsh helper differs from scripts/pdf-to-boxes.zsh")
+print("README/helper consistency: PASS")
+PY
+
+mkdir -p "$tmp_dir/mock-bin" "$tmp_dir/input folder"
 input_file="$tmp_dir/input folder/My PDF.pdf"
 : > "$input_file"
 cat > "$tmp_dir/mock-bin/docker" <<'MOCK'
