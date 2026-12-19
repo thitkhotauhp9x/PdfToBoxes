@@ -149,7 +149,9 @@ class EmbeddedPdfIntegrationTests(unittest.TestCase):
         encoded_fixture = (
             Path(__file__).parent / "fixtures" / "embedded-tahoma-bold.pdf.b64"
         )
-        self.assertTrue(encoded_fixture.is_file(), f"Missing fixture: {encoded_fixture}")
+        self.assertTrue(
+            encoded_fixture.is_file(), f"Missing fixture: {encoded_fixture}"
+        )
         with tempfile.TemporaryDirectory() as temp_dir:
             fixture = Path(temp_dir) / "embedded-tahoma-bold.pdf"
             fixture.write_bytes(base64.b64decode(encoded_fixture.read_text().strip()))
