@@ -11,9 +11,7 @@ def main():
     parser.add_argument("-o", "--output", default="output.json", help="Output file")
 
     args = parser.parse_args()
-    font_path = args.font_path
-
-    font = fontforge.open(font_path)
+    font = fontforge.open(args.font_path)
 
     data = {"em": font.em, "ascent": font.ascent, "chars": []}
 
@@ -21,13 +19,10 @@ def main():
         if glyph.unicode == -1:
             continue
 
-        char = chr(glyph.unicode)
-
         x_min, y_min, x_max, y_max = glyph.boundingBox()
-
         data["chars"].append(
             {
-                "char": char,
+                "char": chr(glyph.unicode),
                 "unicode": glyph.unicode,
                 "box": {
                     "x_min": x_min,

@@ -1,0 +1,10 @@
+services:
+  pdf-to-boxes:
+    image: pdf-to-boxes:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - ${PDF_TO_BOXES_INPUT_DIR:-./input}:/input:ro
+      - ${PDF_TO_BOXES_OUTPUT_DIR:-./output}:/output
+    command: ["--help"]

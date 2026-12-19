@@ -16,6 +16,9 @@ dependencies = [
     "cryptography (>=50.0.0,<51.0.0)"
 ]
 
+[project.scripts]
+pdf-to-boxes = "pdf_to_boxes.main:main"
+
 [tool.poetry]
 packages = [{include = "pdf_to_boxes", from = "src"}]
 

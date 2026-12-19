@@ -13,12 +13,14 @@ def main():
     args = parser.parse_args()
     font_dir = Path(args.dir)
     output = {}
-    for path in font_dir.glob("*.ttf"):
+    font_paths = sorted(
+        [*font_dir.glob("*.ttf"), *font_dir.glob("*.otf")], key=lambda path: path.name
+    )
+    for path in font_paths:
         font = fontforge.open(path.as_posix())
         output[path.as_posix()] = font.familyname
 
-    output_path = Path(args.output)
-    output_path.write_text(json.dumps(output, indent=2))
+    Path(args.output).write_text(json.dumps(output, indent=2))
 
 
 if __name__ == "__main__":
