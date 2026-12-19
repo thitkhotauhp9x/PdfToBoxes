@@ -24,7 +24,7 @@ from pdf_to_boxes.models.units.px import Px
 
 def normalize_font_name(font_name: str) -> str:
     """Normalize PDF subset names and FontForge family names for matching."""
-    without_subset = re.sub(r"^[A-Z]{6}\+", "", font_name)
+    without_subset = re.sub(r"^[A-Z]{6}\\+", "", font_name)
     return re.sub(r"[^a-z0-9]", "", without_subset.casefold())
 
 
@@ -34,7 +34,11 @@ def find_font_path(
 ) -> Path | None:
     target = normalize_font_name(str(font_name))
     for font_path, mapped_names in mapping.items():
-        aliases = mapped_names if isinstance(mapped_names, (list, tuple)) else [mapped_names]
+        aliases = (
+            mapped_names
+            if isinstance(mapped_names, (list, tuple))
+            else [mapped_names]
+        )
         if any(normalize_font_name(str(alias)) == target for alias in aliases):
             return Path(font_path)
     return None
@@ -178,8 +182,9 @@ class PdfToBoxes:
                     if font_path is None:
                         if box.fontname not in warned_unmatched:
                             warnings.warn(
-                                f"No extracted font matches PDF font name: {box.fontname}; "
-                                "preserving original pdfplumber bounding box.",
+                                "No extracted font matches PDF font name: "
+                                f"{box.fontname}; preserving original "
+                                "pdfplumber bounding box.",
                                 RuntimeWarning,
                                 stacklevel=2,
                             )
