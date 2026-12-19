@@ -198,7 +198,7 @@ class PdfToBoxes:
         if not boxes:
             warnings.warn(
                 "No character bounding boxes were detected on PDF page "
-                f"{self.page_index}; the output PNG will contain no annotations. "
+                f"{self.page_index + 1}; the output PNG will contain no annotations. "
                 "The page may contain only images or vector outlines instead of "
                 "extractable text.",
                 RuntimeWarning,
