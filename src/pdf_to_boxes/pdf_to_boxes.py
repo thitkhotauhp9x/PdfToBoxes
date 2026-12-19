@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import tempfile
 from collections.abc import Generator, Mapping
@@ -21,12 +22,19 @@ from pdf_to_boxes.models.units.pt2px import Pt2Px
 from pdf_to_boxes.models.units.px import Px
 
 
+def normalize_font_name(font_name: str) -> str:
+    """Normalize PDF subset names and FontForge family names for matching."""
+    without_subset = re.sub(r"^[A-Z]{6}\+", "", font_name)
+    return re.sub(r"[^a-z0-9]", "", without_subset.casefold())
+
+
 def find_font_path(
     mapping: Mapping[FontPath, FontName], font_name: FontName
 ) -> Path | None:
-    for fp, fn in mapping.items():
-        if font_name == fn:
-            return Path(fp)
+    target = normalize_font_name(str(font_name))
+    for font_path, mapped_name in mapping.items():
+        if normalize_font_name(str(mapped_name)) == target:
+            return Path(font_path)
     return None
 
 
@@ -34,117 +42,154 @@ def find_font_path(
 def load_font_info(font_dir: Path, fontname: str) -> FontBox:
     font_mapping = PdfToBoxes.create_mapping_fontname(font_dir)
     font_path = find_font_path(font_mapping, FontName(fontname))
-    assert font_path is not None
+    if font_path is None:
+        raise ValueError(f"No extracted font matches PDF font name: {fontname}")
     return PdfToBoxes.load_font_info(font_path)
 
 
 @dataclass
 class PdfToBoxes:
     file_path: Path
-    resolution: int
-    page_index: int
+    resolution: int = 150
+    page_index: int = 0
+    output_path: Path | None = None
+    overwrite: bool = False
 
     def read(self) -> list[Box[Px]]:
         boxes: list[Box[Px]] = []
-        pdf = pdfplumber.open(self.file_path.as_posix())
-        page = pdf.pages[self.page_index]
-        page.to_image(resolution=self.resolution)
-
-        for char in page.objects["char"]:
-            box: Box[Px] = Box(
-                x=Pt2Px(pt=Pt(char["x0"]), dpi=self.resolution),
-                y=Pt2Px(Pt(page.height), self.resolution)
-                - Pt2Px(Pt(char["y1"]), self.resolution),
-                w=Pt2Px(Pt(char["width"]), self.resolution),
-                h=Pt2Px(Pt(char["height"]), self.resolution),
-                label=char["text"],
-                fontname=char["fontname"],
-                font_size=char["size"],
-            )
-            # draw = ImageDraw.Draw(image.original)
-            # PdfToBoxes.draw_box(draw, box)
-            boxes.append(box)
+        with pdfplumber.open(self.file_path.as_posix()) as pdf:
+            if not 0 <= self.page_index < len(pdf.pages):
+                raise IndexError(
+                    f"Page index {self.page_index} is out of range "
+                    f"for a {len(pdf.pages)}-page PDF"
+                )
+            page = pdf.pages[self.page_index]
+            for char in page.objects["char"]:
+                box: Box[Px] = Box(
+                    x=Pt2Px(pt=Pt(char["x0"]), dpi=self.resolution),
+                    y=Pt2Px(Pt(page.height), self.resolution)
+                    - Pt2Px(Pt(char["y1"]), self.resolution),
+                    w=Pt2Px(Pt(char["width"]), self.resolution),
+                    h=Pt2Px(Pt(char["height"]), self.resolution),
+                    label=char["text"],
+                    fontname=char["fontname"],
+                    font_size=char["size"],
+                )
+                boxes.append(box)
         return boxes
 
-    def debug_boxes(self, page_index: int, boxes: list[Box[Px]]):
-        pdf = pdfplumber.open(self.file_path.as_posix())
-        page = pdf.pages[page_index]
-        image = page.to_image(resolution=self.resolution)
-        for box in boxes:
+    def debug_boxes(self, page_index: int, boxes: list[Box[Px]]) -> Path:
+        output_path = self.output_path or self.file_path.with_name(
+            f"{self.file_path.stem}.boxes.png"
+        )
+        if output_path.resolve() == self.file_path.resolve():
+            raise ValueError("Output path must not overwrite the input PDF")
+        if output_path.exists() and not self.overwrite:
+            raise FileExistsError(
+                f"Output file already exists: {output_path}. "
+                "Pass --overwrite to replace it."
+            )
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+
+        with pdfplumber.open(self.file_path.as_posix()) as pdf:
+            if not 0 <= page_index < len(pdf.pages):
+                raise IndexError(
+                    f"Page index {page_index} is out of range "
+                    f"for a {len(pdf.pages)}-page PDF"
+                )
+            page = pdf.pages[page_index]
+            image = page.to_image(resolution=self.resolution)
             draw = ImageDraw.Draw(image.original)
-            PdfToBoxes.draw_box(draw, box)
+            for box in boxes:
+                self.draw_box(draw, box)
+            image.save(output_path.as_posix())
+
+        return output_path
 
     @staticmethod
-    def draw_box(draw, box: Box[Px]):
+    def draw_box(draw, box: Box[Px]) -> None:
         draw.rectangle(
-            [(box.x, box.y), (box.x + box.w, box.y + box.h)],
+            [
+                (round(box.x.value), round(box.y.value)),
+                (round((box.x + box.w).value), round((box.y + box.h).value)),
+            ],
             outline="red",
             width=1,
         )
 
     @contextmanager
-    def extract_font(self) -> Generator[Path]:
+    def extract_font(self) -> Generator[Path, None, None]:
         with tempfile.TemporaryDirectory() as temp_dir:
             subprocess.run(
-                ["mutool", "extract", self.file_path.as_posix()], cwd=temp_dir
+                ["mutool", "extract", self.file_path.resolve().as_posix()],
+                cwd=temp_dir,
+                check=True,
             )
             yield Path(temp_dir)
 
     @staticmethod
     def create_mapping_fontname(font_dir: Path) -> Mapping[FontPath, FontName]:
+        script_path = (
+            Path(__file__).resolve().parent
+            / "fontforge_scripts"
+            / "fontname_mapping.py"
+        )
         with tempfile.NamedTemporaryFile(suffix=".output.json") as temp_file:
             subprocess.run(
                 [
                     "fontforge",
                     "-script",
-                    Path("../fontforge_scripts/fontname_mapping.py")
-                    .absolute()
-                    .as_posix(),
+                    script_path.as_posix(),
                     "-d",
                     font_dir.as_posix(),
                     "-o",
                     temp_file.name,
-                ]
+                ],
+                check=True,
             )
             temp_path = Path(temp_file.name)
-            assert temp_path.exists()
             return json.loads(temp_path.read_text())
 
     @staticmethod
     def load_font_info(font_path: Path) -> FontBox[float]:
+        script_path = (
+            Path(__file__).resolve().parent
+            / "fontforge_scripts"
+            / "font_info.py"
+        )
         with tempfile.NamedTemporaryFile(suffix=".output.json") as temp_file:
             subprocess.run(
                 [
                     "fontforge",
                     "-script",
-                    Path("../fontforge_scripts/font_info.py").absolute().as_posix(),
+                    script_path.as_posix(),
                     "-f",
                     font_path.as_posix(),
                     "-o",
                     temp_file.name,
-                ]
+                ],
+                check=True,
             )
             temp_path = Path(temp_file.name)
-            assert temp_path.exists()
             return FontBox.model_validate_json(temp_path.read_text())
 
-    def convert(self):
+    def convert(self) -> Path:
         boxes = self.read()
 
         with self.extract_font() as font_dir:
+            extracted_fonts = [
+                *font_dir.glob("*.ttf"),
+                *font_dir.glob("*.otf"),
+            ]
             for box in boxes:
+                if not extracted_fonts:
+                    break
                 font_box = load_font_info(font_dir, box.fontname)
                 for char in font_box.chars:
-                    label = char.char
-                    if label == box.label:
-                        x_min = char.box.x_min
-                        y_min = char.box.y_min
-                        x_max = char.box.x_max
-                        y_max = char.box.y_max
-
+                    if char.char == box.label:
                         x_min_px = Pt2Px(
                             pt=Em2Pt(
-                                em=Em(x_min),
+                                em=Em(char.box.x_min),
                                 font_size=box.font_size,
                                 em_size=Em(font_box.em),
                             ),
@@ -152,7 +197,7 @@ class PdfToBoxes:
                         )
                         y_min_px = Pt2Px(
                             pt=Em2Pt(
-                                em=Em(y_min),
+                                em=Em(char.box.y_min),
                                 font_size=box.font_size,
                                 em_size=Em(font_box.em),
                             ),
@@ -160,7 +205,7 @@ class PdfToBoxes:
                         )
                         x_max_px = Pt2Px(
                             pt=Em2Pt(
-                                em=Em(x_max),
+                                em=Em(char.box.x_max),
                                 font_size=box.font_size,
                                 em_size=Em(font_box.em),
                             ),
@@ -168,31 +213,24 @@ class PdfToBoxes:
                         )
                         y_max_px = Pt2Px(
                             pt=Em2Pt(
-                                em=Em(y_max),
+                                em=Em(char.box.y_max),
                                 font_size=box.font_size,
                                 em_size=Em(font_box.em),
                             ),
                             dpi=self.resolution,
                         )
 
-                        width = x_max_px - x_min_px
-                        height = y_max_px - y_min_px
-                        x = box.x + x_min_px
-                        y = (
-                            box.y
-                            + Pt2Px(
-                                pt=Em2Pt(
-                                    em=Em(font_box.ascent),
-                                    font_size=box.font_size,
-                                    em_size=Em(font_box.em),
-                                ),
-                                dpi=self.resolution,
-                            )
-                            - y_max_px
-                        )
-                        box.x = x
-                        box.y = y
-                        box.w = width
-                        box.h = height
+                        box.w = x_max_px - x_min_px
+                        box.h = y_max_px - y_min_px
+                        box.x += x_min_px
+                        box.y += Pt2Px(
+                            pt=Em2Pt(
+                                em=Em(font_box.ascent),
+                                font_size=box.font_size,
+                                em_size=Em(font_box.em),
+                            ),
+                            dpi=self.resolution,
+                        ) - y_max_px
+                        break
 
-        self.debug_boxes(0, boxes)
+        return self.debug_boxes(self.page_index, boxes)
