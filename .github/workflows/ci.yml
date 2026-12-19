@@ -50,6 +50,21 @@ jobs:
         run: poetry run python -m pdf_to_boxes.main --help
       - name: Run unit tests
         run: poetry run python -m unittest discover -s tests -v
+      - name: Generate UML bounding-box preview
+        run: |
+          mkdir -p artifacts
+          poetry run python -m pdf_to_boxes.main \
+            --file-path tests/uml.pdf \
+            --output-path artifacts/uml.boxes.png \
+            --overwrite
+          test -s artifacts/uml.boxes.png
+      - name: Upload UML preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: uml-bounding-box-preview
+          path: artifacts/uml.boxes.png
+          if-no-files-found: error
+          retention-days: 14
       - name: Build distributions
         run: poetry build
 
