@@ -3,6 +3,7 @@ import shutil
 import tempfile
 import unittest
 import warnings
+import zlib
 from pathlib import Path
 from unittest.mock import patch
 
@@ -157,7 +158,9 @@ class EmbeddedPdfIntegrationTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as temp_dir:
             fixture = Path(temp_dir) / "embedded-tahoma-bold.pdf"
-            fixture.write_bytes(base64.b64decode(encoded_fixture.read_text().strip()))
+            fixture.write_bytes(
+                zlib.decompress(base64.b64decode(encoded_fixture.read_text().strip()))
+            )
             output = Path(temp_dir) / "embedded-tahoma-bold.png"
             converter = PdfToBoxes(fixture, output_path=output)
             converter.convert()
