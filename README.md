@@ -14,7 +14,7 @@ Python, Poetry, MuPDF (`mutool`), and FontForge are installed inside the image. 
 The following example uses the versioned GHCR image for the published `v0.1.0` release. It assumes that the PDF exists at `input/document.pdf` relative to the current directory.
 
 ```zsh
-IMAGE="ghcr.io/thitkhotauhp9x/pdftoboxes:v0.1.0"
+IMAGE="${PDF_TO_BOXES_IMAGE:-ghcr.io/thitkhotauhp9x/pdftoboxes:v0.1.0}"
 mkdir -p "$PWD/output"
 
 docker pull "$IMAGE"
