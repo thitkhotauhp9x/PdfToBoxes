@@ -4,29 +4,132 @@ PdfToBoxes extracts character-level font bounding boxes from a PDF and writes an
 
 ## Requirements
 
-- Docker Engine
-- Docker Compose v2 plugin
+- Docker Engine / Docker Desktop
+- Docker Compose v2 plugin (only for the Compose workflow)
 
 Python, Poetry, MuPDF (`mutool`), and FontForge are installed inside the image. They do not need to be installed on the host.
 
-## Build
+## Run with the published Docker image
 
-```bash
+The following example uses the versioned GHCR image for the published `v0.1.0` release. It assumes that the PDF exists at `input/document.pdf` relative to the current directory.
+
+```zsh
+IMAGE="ghcr.io/thitkhotauhp9x/pdftoboxes:v0.1.0"
+mkdir -p "$PWD/output"
+
+docker pull "$IMAGE"
+
+docker run --rm \
+  -v "$PWD/input:/input:ro" \
+  -v "$PWD/output:/output" \
+  "$IMAGE" \
+  --file-path "/input/document.pdf" \
+  --output-path "/output/document.boxes.png"
+```
+
+The left side of each volume mount is a directory on your Mac; the right side is its path inside the container. The input directory is mounted read-only (`:ro`), while the output directory is writable. The generated file will be `output/document.boxes.png` on the host. Quote paths as shown; this also works when the host directory contains spaces.
+
+For example, this layout:
+
+```text
+project/
+├── input/
+│   └── document.pdf
+└── output/
+    └── document.boxes.png
+```
+
+To verify the result:
+
+```zsh
+test -s "./output/document.boxes.png" && file "./output/document.boxes.png"
+```
+
+The command should report a non-empty PNG image. The image tag above is version-pinned; set `PDF_TO_BOXES_IMAGE` when using a different published version.
+
+## Zsh helper (macOS)
+
+Add this function to `~/.zshrc`:
+
+```zsh
+# Override this in ~/.zshrc if you want to use another published version.
+: "${PDF_TO_BOXES_IMAGE:=ghcr.io/thitkhotauhp9x/pdftoboxes:v0.1.0}"
+
+pdf-to-boxes() {
+  emulate -L zsh
+  setopt local_options no_unset pipe_fail
+
+  if (( $# != 1 )); then
+    print -u2 "Usage: pdf-to-boxes <input.pdf>"
+    return 2
+  fi
+
+  local input_arg="$1"
+  if [[ ! -f "$input_arg" ]]; then
+    print -u2 "pdf-to-boxes: input file not found: $input_arg"
+    return 2
+  fi
+
+  if ! command -v docker >/dev/null 2>&1; then
+    print -u2 "pdf-to-boxes: Docker CLI not found; install/start Docker Desktop."
+    return 127
+  fi
+
+  if ! docker info >/dev/null 2>&1; then
+    print -u2 "pdf-to-boxes: Docker daemon is unavailable; start Docker Desktop."
+    return 125
+  fi
+
+  local input_file="${input_arg:A}"
+  local input_dir="${input_file:h}"
+  local input_name="${input_file:t:r}"
+  local output_dir="${PDF_TO_BOXES_OUTPUT_DIR:-$input_dir}"
+  local image="${PDF_TO_BOXES_IMAGE:-ghcr.io/thitkhotauhp9x/pdftoboxes:v0.1.0}"
+  local output_file="$output_dir/$input_name.boxes.png"
+
+  if ! mkdir -p "$output_dir"; then
+    print -u2 "pdf-to-boxes: cannot create output directory: $output_dir"
+    return 1
+  fi
+
+  docker run --rm \
+    -v "$input_file:/input/${input_file:t}:ro" \
+    -v "$output_dir:/output" \
+    "$image" \
+    --file-path "/input/${input_file:t}" \
+    --output-path "/output/$input_name.boxes.png"
+}
+```
+
+Reload the shell configuration and run it:
+
+```zsh
+source ~/.zshrc
+pdf-to-boxes "./document.pdf"
+```
+
+By default, the PNG is written beside the input PDF as `document.boxes.png`. To use a separate output directory or image version, set these variables before calling the function:
+
+```zsh
+PDF_TO_BOXES_OUTPUT_DIR="$HOME/pdf-results"
+PDF_TO_BOXES_IMAGE="ghcr.io/thitkhotauhp9x/pdftoboxes:v0.1.0"
+pdf-to-boxes "$HOME/Documents/My PDF.pdf"
+```
+
+The helper requires exactly one existing file, checks the Docker CLI and daemon, and returns a non-zero exit code on failure. It mounts the PDF read-only and never removes or writes to the source PDF. If the output file already exists, the CLI's normal overwrite protection applies.
+
+## Build and run with Docker Compose
+
+To build the image from source:
+
+```zsh
 docker compose build
 ```
 
-## Run with Docker Compose
+Place a PDF at `input/document.pdf`, then run:
 
-Create input and output directories, then place the PDF you want to process in `input/`:
-
-```bash
+```zsh
 mkdir -p input output
-cp /path/to/document.pdf input/
-```
-
-Run PdfToBoxes:
-
-```bash
 docker compose run --rm pdf-to-boxes \
   --file-path /input/document.pdf \
   --output-path /output/document.boxes.png \
@@ -34,48 +137,29 @@ docker compose run --rm pdf-to-boxes \
   --page-index 0
 ```
 
-The page index is zero-based. The generated PNG is written to the host `output/` directory. The input mount is read-only, so the source PDF is not modified by the container. When an embedded font is available, PdfToBoxes uses FontForge font metrics; PDFs without extractable embedded fonts still produce a preview using the character boxes reported by the PDF parser.
-
-The input and output host directories can be changed with environment variables:
-
-```bash
-PDF_TO_BOXES_INPUT_DIR="$HOME/pdfs" \
-PDF_TO_BOXES_OUTPUT_DIR="$HOME/pdf-results" \
-docker compose run --rm pdf-to-boxes \
-  --file-path /input/document.pdf \
-  --output-path /output/document.boxes.png
-```
+The page index is zero-based. Host input and output directories can be changed with `PDF_TO_BOXES_INPUT_DIR` and `PDF_TO_BOXES_OUTPUT_DIR`.
 
 To see all CLI options:
 
-```bash
+```zsh
 docker compose run --rm pdf-to-boxes --help
 ```
 
-The CLI also supports running without Docker after installing the project dependencies and the system tools. When `--output-path` is omitted, the output is written beside the input PDF as `<input-name>.boxes.png`. Existing output files are not replaced unless `--overwrite` is supplied; the input PDF is never used as an output path.
+## Tests
 
-## Docker integration tests
+Run the Docker integration test and Zsh helper unit tests used by CI:
 
-Run the same Docker checks used by CI:
-
-```bash
+```zsh
 ./scripts/test-docker.sh
+./scripts/test-zsh-helper.sh
 ```
 
-The test script:
-
-- Validates the Compose configuration and builds the image.
-- Checks Python package import, MuPDF, FontForge, and CLI startup inside the container.
-- Processes the committed PDF fixture and verifies that a non-empty PNG is created in the mounted output directory.
-- Verifies that the fixture PDF is unchanged.
-- Checks that a missing input fails and does not create an output file.
-
-The script creates a temporary output directory and removes only that directory when it exits. It does not delete or overwrite files in your own input/output folders.
+The Docker test builds the image, processes the committed PDF fixture (including a path containing spaces), checks that the output is a non-empty PNG, verifies the input SHA-256 is unchanged, and confirms a missing input fails without creating output. The Zsh tests use a mock Docker executable to cover missing arguments, missing files, missing Docker CLI, unavailable daemon, quoting, mount flags, and output path handling without requiring a running Docker daemon.
 
 ## Troubleshooting
 
-- **Docker daemon is unavailable:** Start Docker Desktop (macOS/Windows) or the Docker Engine service (Linux), then retry.
-- **Compose command is unavailable:** Install the Docker Compose v2 plugin; the legacy standalone `docker-compose` command is not required.
-- **Input file not found:** Confirm the file is inside the configured host input directory and use its container path under `/input`.
-- **Cannot write output:** Confirm the output host directory exists and is writable, and that `--output-path` points under `/output` when using Compose.
-- **PDF processing fails:** Confirm that the PDF is readable. FontForge-based font metrics are used when supported embedded fonts can be extracted; otherwise the tool falls back to PDF character bounding boxes.
+- **Docker daemon is unavailable:** Start Docker Desktop, then retry.
+- **Compose command is unavailable:** Install the Docker Compose v2 plugin.
+- **Input file not found:** Confirm the host file exists and the container path points under `/input`.
+- **Cannot write output:** Confirm the output directory exists and is writable.
+- **PDF processing fails:** Confirm that the PDF is readable. FontForge-based metrics are used when supported embedded fonts can be extracted; otherwise the tool falls back to PDF character bounding boxes.
