@@ -119,7 +119,7 @@ jobs:
         run: poetry run bandit -r src -ll
 
       - name: pip-audit - dependency vulnerability scan
-        run: poetry run pip-audit
+        run: poetry run pip-audit --skip-editable
 
   codeql:
     name: CodeQL Security Analysis
