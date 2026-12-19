@@ -31,7 +31,8 @@ sha256_file() {
 }
 if zsh -c 'source "$1"; pdf-to-boxes' _ "$helper"; then echo "Expected missing-argument failure." >&2; exit 1; fi
 if zsh -c 'source "$1"; pdf-to-boxes "$2"' _ "$helper" "$tmp_dir/missing.pdf"; then echo "Expected missing-file failure." >&2; exit 1; fi
-if env PATH="/usr/bin:/bin" zsh -c 'source "$1"; pdf-to-boxes "$2"' _ "$helper" "$input_file" 2>/dev/null; then
+zsh_bin="$(command -v zsh)"
+if env PATH="$tmp_dir/no-docker-bin" "$zsh_bin" -c 'source "$1"; pdf-to-boxes "$2"' _ "$helper" "$input_file" 2>/dev/null; then
   echo "Expected missing-Docker failure." >&2; exit 1
 else status=$?; [[ "$status" -eq 127 ]]; fi
 : > "$MOCK_DOCKER_LOG"
