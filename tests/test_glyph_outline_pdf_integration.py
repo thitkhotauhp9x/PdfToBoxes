@@ -1,4 +1,4 @@
-"""Integration tests using minimal generated PDFs and pdfplumber.
+""""Integration tests using minimal generated PDFs and pdfplumber.
 
 The fixtures are assembled with the Python standard library so the tests do
 not require PyMuPDF or another PDF-writing dependency.
@@ -115,7 +115,6 @@ class GlyphOutlinePdfIntegrationTests(unittest.TestCase):
             )
         self.assertEqual(result, (70, 55, 79.6, 67))
 
-
     @unittest.skipUnless(
         shutil.which("mutool") and shutil.which("fontforge"),
         "mutool and FontForge are required for embedded-font outline tests",
@@ -209,7 +208,9 @@ class GlyphOutlinePdfIntegrationTests(unittest.TestCase):
                         max(point[0] for point in page_points),
                         max(point[1] for point in page_points),
                     )
-                    for actual_value, expected_value in zip(result, expected, strict=True):
+                    for actual_value, expected_value in zip(
+                        result, expected, strict=True
+                    ):
                         self.assertAlmostEqual(actual_value, expected_value, places=6)
 
                     self.assertGreater(result[2] - result[0], 0)
