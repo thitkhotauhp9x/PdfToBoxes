@@ -9,6 +9,34 @@ PdfToBoxes extracts character-level font bounding boxes from a PDF and writes an
 
 Python, Poetry, MuPDF (`mutool`), and FontForge are installed inside the image. They do not need to be installed on the host.
 
+## PDF character/font diagnostics (M1)
+
+Generate a JSON report for one page without creating a PNG preview:
+
+```zsh
+mkdir -p input output
+docker compose run --build --rm pdf-to-boxes \
+  --file-path /input/document.pdf \
+  --page-index 0 \
+  --diagnostic-output /output/document.diagnostics.json \
+  --diagnostic-only
+```
+
+The report records each extractable character, its Unicode code points, PDF font name, embedded-font filename when matched by name, font size, advance, text matrix, and original page-coordinate bounding box. Font matches are explicitly marked `matched_by_name_unverified`; a name match is not proof of a correct face or glyph mapping.
+
+CID/GID are reported as unavailable because pdfplumber's public character dictionaries do not expose those identifiers. They are never inferred from Unicode. The report records this limitation so downstream stages do not treat missing identifiers as verified data.
+
+To create the diagnostic JSON and the normal PNG preview in one invocation, omit `--diagnostic-only`:
+
+```zsh
+docker compose run --build --rm pdf-to-boxes \
+  --file-path /input/document.pdf \
+  --diagnostic-output /output/document.diagnostics.json \
+  --output-path /output/document.boxes.png
+```
+
+Use `--overwrite` only when intentionally replacing existing output files. The input PDF is never modified.
+
 ## Run with the published Docker image
 
 The following example uses the versioned GHCR image for the published `v0.1.0` release. It assumes that the PDF exists at `input/document.pdf` relative to the current directory.
