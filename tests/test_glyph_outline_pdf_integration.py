@@ -4,12 +4,21 @@ The fixtures are assembled with the Python standard library so the tests do
 not require PyMuPDF or another PDF-writing dependency.
 """
 
+import base64
 import io
+import shutil
+import tempfile
 import unittest
+import zlib
+from pathlib import Path
+
+import pdfplumber
 
 import pdfplumber
 
 from pdf_to_boxes.glyph_outline import transform_glyph_bbox_to_page
+from pdf_to_boxes.models.units.font_name import FontName
+from pdf_to_boxes.pdf_to_boxes import PdfToBoxes, find_font_path
 
 
 def build_pdf(
@@ -107,6 +116,107 @@ class GlyphOutlinePdfIntegrationTests(unittest.TestCase):
                 rise_pt=3,
             )
         self.assertEqual(result, (70, 55, 79.6, 67))
+
+
+    @unittest.skipUnless(
+        shutil.which("mutool") and shutil.which("fontforge"),
+        "mutool and FontForge are required for embedded-font outline tests",
+    )
+    def test_embedded_tahoma_glyph_outline_bbox_transforms_to_page(self):
+        fixture_path = (
+            Path(__file__).parent
+            / "fixtures"
+            / "embedded-tahoma-bold.pdf.b64"
+        )
+        pdf_bytes = zlib.decompress(
+            base64.b64decode(fixture_path.read_text(encoding="ascii").strip())
+        )
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            pdf_path = Path(temp_dir) / "embedded-tahoma-bold.pdf"
+            pdf_path.write_bytes(pdf_bytes)
+            converter = PdfToBoxes(pdf_path)
+
+            with converter.extract_font() as font_dir:
+                mapping = converter.create_mapping_fontname(font_dir)
+                with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+                    page = pdf.pages[0]
+                    matching = None
+                    for char in page.chars:
+                        font_path = find_font_path(
+                            mapping, FontName(char["fontname"])
+                        )
+                        if font_path is None:
+                            continue
+                        font_info = converter.load_font_info(font_path)
+                        glyph = next(
+                            (
+                                item
+                                for item in font_info.chars
+                                if item.char == char["text"]
+                                and item.box.x_max > item.box.x_min
+                                and item.box.y_max > item.box.y_min
+                            ),
+                            None,
+                        )
+                        if glyph is not None:
+                            matching = (char, font_info, glyph)
+                            break
+
+                    self.assertIsNotNone(
+                        matching,
+                        "The embedded Tahoma font must map a PDF character "
+                        "to a non-empty glyph outline.",
+                    )
+                    char, font_info, glyph = matching
+                    glyph_bbox = (
+                        glyph.box.x_min,
+                        glyph.box.y_min,
+                        glyph.box.x_max,
+                        glyph.box.y_max,
+                    )
+                    result = transform_glyph_bbox_to_page(
+                        glyph_bbox,
+                        units_per_em=font_info.em,
+                        font_size_pt=char["size"],
+                        char_matrix=char["matrix"],
+                        page_height_pt=page.height,
+                        mediabox_x0=page.mediabox[0],
+                        mediabox_top=page.mediabox[1],
+                    )
+
+                    # Independent corner calculation for the actual FontForge
+                    # glyph bounds; this does not reuse the transform helper.
+                    a, b, c, d, e, f = char["matrix"]
+                    scale = char["size"] / font_info.em
+                    x0, y0, x1, y1 = glyph_bbox
+                    corners = [
+                        (x0, y0),
+                        (x0, y1),
+                        (x1, y0),
+                        (x1, y1),
+                    ]
+                    page_points = [
+                        (
+                            a * x * scale + c * y * scale + e
+                            + page.mediabox[0],
+                            page.height
+                            - (b * x * scale + d * y * scale + f)
+                            + page.mediabox[1],
+                        )
+                        for x, y in corners
+                    ]
+                    expected = (
+                        min(point[0] for point in page_points),
+                        min(point[1] for point in page_points),
+                        max(point[0] for point in page_points),
+                        max(point[1] for point in page_points),
+                    )
+                    for actual_value, expected_value in zip(result, expected):
+                        self.assertAlmostEqual(actual_value, expected_value, places=6)
+
+                    self.assertGreater(result[2] - result[0], 0)
+                    self.assertGreater(result[3] - result[1], 0)
 
 
 if __name__ == "__main__":
