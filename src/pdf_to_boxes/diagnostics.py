@@ -50,7 +50,7 @@ def build_diagnostic_report(file_path: Path, page_index: int = 0) -> dict[str, A
             "mediabox": _json_value(getattr(page, "mediabox", None)),
             "cropbox": _json_value(getattr(page, "cropbox", None)),
         }
-        characters = []
+        characters: list[dict[str, Any]] = []
         font_names: set[str] = set()
         for index, char in enumerate(source_chars):
             font_name = char.get("fontname")
