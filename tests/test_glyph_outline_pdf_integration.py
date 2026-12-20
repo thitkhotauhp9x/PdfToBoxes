@@ -209,7 +209,7 @@ class GlyphOutlinePdfIntegrationTests(unittest.TestCase):
                         max(point[0] for point in page_points),
                         max(point[1] for point in page_points),
                     )
-                    for actual_value, expected_value in zip(result, expected):
+                    for actual_value, expected_value in zip(result, expected, strict=True):
                         self.assertAlmostEqual(actual_value, expected_value, places=6)
 
                     self.assertGreater(result[2] - result[0], 0)
