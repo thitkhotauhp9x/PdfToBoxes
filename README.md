@@ -14,10 +14,8 @@ Python, Poetry, MuPDF (`mutool`), and FontForge are installed inside the image. 
 Generate a JSON report for one page without creating a PNG preview:
 
 ```zsh
-docker run --rm \
-  -v "$PWD/input:/input:ro" \
-  -v "$PWD/output:/output" \
-  ghcr.io/thitkhotauhp9x/pdftoboxes:v0.1.0 \
+mkdir -p input output
+docker compose run --build --rm pdf-to-boxes \
   --file-path /input/document.pdf \
   --page-index 0 \
   --diagnostic-output /output/document.diagnostics.json \
@@ -31,10 +29,7 @@ CID/GID are reported as unavailable because pdfplumber's public character dictio
 To create the diagnostic JSON and the normal PNG preview in one invocation, omit `--diagnostic-only`:
 
 ```zsh
-docker run --rm \
-  -v "$PWD/input:/input:ro" \
-  -v "$PWD/output:/output" \
-  ghcr.io/thitkhotauhp9x/pdftoboxes:v0.1.0 \
+docker compose run --build --rm pdf-to-boxes \
   --file-path /input/document.pdf \
   --diagnostic-output /output/document.diagnostics.json \
   --output-path /output/document.boxes.png
