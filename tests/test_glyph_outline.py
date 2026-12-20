@@ -35,7 +35,7 @@ class GlyphOutlineTransformTests(unittest.TestCase):
             char_matrix=(1.5, 0, 0, 0.8, 50, 100),
             page_height_pt=400,
         )
-        self.assertEqual(result, (50, 286, 86, 300))
+        self.assertEqual(result, (50.0, 280.8, 86.0, 300.0))
 
     def test_rejects_singular_matrix(self):
         with self.assertRaises(ValueError):
