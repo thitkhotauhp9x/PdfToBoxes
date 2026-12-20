@@ -20,18 +20,11 @@ def build_pdf(
     text_state: str = "",
 ) -> bytes:
     """Build a minimal one-page PDF containing one Helvetica character."""
-    stream = (
-        f"BT /F1 12 Tf {text_state} {text_matrix} Tm (A) Tj ET\n"
-    ).encode("ascii")
-    page_object = (
-        f"<< /Type /Page /Parent 2 0 R /MediaBox [{mediabox}] "
-    )
+    stream = (f"BT /F1 12 Tf {text_state} {text_matrix} Tm (A) Tj ET\n").encode("ascii")
+    page_object = f"<< /Type /Page /Parent 2 0 R /MediaBox [{mediabox}] "
     if cropbox is not None:
         page_object += f"/CropBox [{cropbox}] "
-    page_object += (
-        f"/Rotate {rotation} "
-        "/Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>"
-    )
+    page_object += f"/Rotate {rotation} /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>"
 
     objects = (
         b"<< /Type /Catalog /Pages 2 0 R >>",
@@ -85,17 +78,13 @@ class GlyphOutlinePdfIntegrationTests(unittest.TestCase):
 
     def test_shifted_mediabox_preserves_page_relative_outline_bbox(self):
         normal = self.extract_outline_bbox(build_pdf())
-        shifted = self.extract_outline_bbox(
-            build_pdf(mediabox="-20 -30 380 270")
-        )
+        shifted = self.extract_outline_bbox(build_pdf(mediabox="-20 -30 380 270"))
         self.assertEqual(normal, (70, 58, 82, 70))
         self.assertEqual(shifted, normal)
 
     def test_cropbox_does_not_change_media_relative_character_geometry(self):
         normal = self.extract_outline_bbox(build_pdf())
-        cropped = self.extract_outline_bbox(
-            build_pdf(cropbox="0 0 300 250")
-        )
+        cropped = self.extract_outline_bbox(build_pdf(cropbox="0 0 300 250"))
         self.assertEqual(cropped, normal)
 
     def test_rotated_page_uses_rotated_character_matrix_and_page_height(self):
