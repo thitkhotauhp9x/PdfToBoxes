@@ -141,9 +141,7 @@ class GlyphOutlinePdfIntegrationTests(unittest.TestCase):
     )
     def test_embedded_tahoma_glyph_outline_bbox_transforms_to_page(self):
         fixture_path = (
-            Path(__file__).parent
-            / "fixtures"
-            / "embedded-tahoma-bold.pdf.b64"
+            Path(__file__).parent / "fixtures" / "embedded-tahoma-bold.pdf.b64"
         )
         pdf_bytes = zlib.decompress(
             base64.b64decode(fixture_path.read_text(encoding="ascii").strip())
@@ -160,9 +158,7 @@ class GlyphOutlinePdfIntegrationTests(unittest.TestCase):
                     page = pdf.pages[0]
                     matching = None
                     for char in page.chars:
-                        font_path = find_font_path(
-                            mapping, FontName(char["fontname"])
-                        )
+                        font_path = find_font_path(mapping, FontName(char["fontname"]))
                         if font_path is None:
                             continue
                         font_info = converter.load_font_info(font_path)
@@ -197,9 +193,7 @@ class GlyphOutlinePdfIntegrationTests(unittest.TestCase):
                         "The Tahoma fixture must use horizontal writing for "
                         "the effective-size normalization below.",
                     )
-                    matrix_scale_y = math.hypot(
-                        char["matrix"][2], char["matrix"][3]
-                    )
+                    matrix_scale_y = math.hypot(char["matrix"][2], char["matrix"][3])
                     self.assertGreater(matrix_scale_y, 0)
                     raw_font_size_pt = char["size"] / matrix_scale_y
 
