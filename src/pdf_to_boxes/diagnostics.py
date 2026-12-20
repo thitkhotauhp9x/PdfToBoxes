@@ -159,9 +159,7 @@ def build_diagnostic_report(file_path: Path, page_index: int = 0) -> dict[str, A
             font_name = character["font"]["pdf_font_name"]
             match = matched_by_pdf_name.get(str(font_name))
             if match:
-                character["font"]["embedded_font_file"] = match[
-                    "embedded_font_file"
-                ]
+                character["font"]["embedded_font_file"] = match["embedded_font_file"]
                 character["font"]["mapping_status"] = match["mapping_status"]
             else:
                 character["font"]["mapping_status"] = (
