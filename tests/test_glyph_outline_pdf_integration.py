@@ -6,6 +6,7 @@ not require PyMuPDF or another PDF-writing dependency.
 
 import base64
 import io
+import math
 import shutil
 import tempfile
 import unittest
@@ -115,6 +116,25 @@ class GlyphOutlinePdfIntegrationTests(unittest.TestCase):
             )
         self.assertEqual(result, (70, 55, 79.6, 67))
 
+    def test_text_matrix_scaling_uses_unscaled_font_size(self):
+        pdf_bytes = build_pdf(text_matrix="12 0 0 12 70 230")
+        with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+            page = pdf.pages[0]
+            char = page.chars[0]
+            self.assertAlmostEqual(char["size"], 144)
+            result = transform_glyph_bbox_to_page(
+                (0, 0, 1000, 1000),
+                units_per_em=1000,
+                font_size_pt=12,
+                char_matrix=char["matrix"],
+                page_height_pt=page.height,
+                mediabox_x0=page.mediabox[0],
+                mediabox_top=page.mediabox[1],
+            )
+
+        self.assertAlmostEqual(result[2] - result[0], 144)
+        self.assertAlmostEqual(result[3] - result[1], 144)
+
     @unittest.skipUnless(
         shutil.which("mutool") and shutil.which("fontforge"),
         "mutool and FontForge are required for embedded-font outline tests",
@@ -172,10 +192,21 @@ class GlyphOutlinePdfIntegrationTests(unittest.TestCase):
                         glyph.box.x_max,
                         glyph.box.y_max,
                     )
+                    self.assertTrue(
+                        char["upright"],
+                        "The Tahoma fixture must use horizontal writing for "
+                        "the effective-size normalization below.",
+                    )
+                    matrix_scale_y = math.hypot(
+                        char["matrix"][2], char["matrix"][3]
+                    )
+                    self.assertGreater(matrix_scale_y, 0)
+                    raw_font_size_pt = char["size"] / matrix_scale_y
+
                     result = transform_glyph_bbox_to_page(
                         glyph_bbox,
                         units_per_em=font_info.em,
-                        font_size_pt=char["size"],
+                        font_size_pt=raw_font_size_pt,
                         char_matrix=char["matrix"],
                         page_height_pt=page.height,
                         mediabox_x0=page.mediabox[0],
@@ -185,7 +216,7 @@ class GlyphOutlinePdfIntegrationTests(unittest.TestCase):
                     # Independent corner calculation for the actual FontForge
                     # glyph bounds; this does not reuse the transform helper.
                     a, b, c, d, e, f = char["matrix"]
-                    scale = char["size"] / font_info.em
+                    scale = raw_font_size_pt / font_info.em
                     x0, y0, x1, y1 = glyph_bbox
                     corners = [
                         (x0, y0),
