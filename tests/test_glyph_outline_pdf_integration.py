@@ -24,10 +24,7 @@ def build_pdf(
     page_object = f"<< /Type /Page /Parent 2 0 R /MediaBox [{mediabox}] "
     if cropbox is not None:
         page_object += f"/CropBox [{cropbox}] "
-    page_object += (
-        f"/Rotate {rotation} /Resources << /Font << /F1 5 0 R >> >> "
-        "/Contents 4 0 R >>"
-    )
+    page_object += f"/Rotate {rotation} /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>"
 
     objects = (
         b"<< /Type /Catalog /Pages 2 0 R >>",
