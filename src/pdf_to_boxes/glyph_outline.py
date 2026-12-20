@@ -2,7 +2,8 @@
 
 This module contains geometry only. It does not resolve PDF font resources,
 CID-to-GID mappings, or align PyMuPDF trace characters with pdfplumber chars.
-The caller must supply the original text-state font size, not a scaled span size.
+The caller must supply the original PDF text-state font size and text-state
+horizontal scaling/rise values.
 """
 
 import math
@@ -14,16 +15,19 @@ def transform_glyph_bbox_to_page(
     font_size_pt: float,
     char_matrix: tuple[float, float, float, float, float, float],
     page_height_pt: float,
+    horizontal_scaling: float = 1.0,
+    rise_pt: float = 0.0,
 ) -> tuple[float, float, float, float]:
     """Transform a font-unit glyph bbox into pdfplumber page coordinates.
 
-    font_size_pt must be the unscaled PDF text-state font size. char_matrix
-    is the corresponding pdfplumber character matrix. The result is
-    (x0, top, x1, bottom) in points, with a top-left page origin.
+    font_size_pt is the unscaled PDF text-state font size. horizontal_scaling
+    is the PDF Tz factor (80% is 0.8), and rise_pt is the PDF Ts text rise.
+    char_matrix is the corresponding pdfplumber character matrix. The result
+    is (x0, top, x1, bottom) in points, with a top-left page origin.
 
-    The caller is responsible for supplying the correct font size and
-    matrix for the glyph. This function does not infer horizontal scaling,
-    text-state parameters, or character-to-trace alignment.
+    The caller must supply the correct text-state values and matrix. This
+    function does not infer font resources, text-state parameters, or
+    character-to-trace alignment.
     """
     if units_per_em <= 0:
         raise ValueError("units_per_em must be positive")
@@ -31,6 +35,10 @@ def transform_glyph_bbox_to_page(
         raise ValueError("font_size_pt must be finite and positive")
     if not math.isfinite(page_height_pt) or page_height_pt <= 0:
         raise ValueError("page_height_pt must be finite and positive")
+    if not math.isfinite(horizontal_scaling) or horizontal_scaling == 0:
+        raise ValueError("horizontal_scaling must be finite and non-zero")
+    if not math.isfinite(rise_pt):
+        raise ValueError("rise_pt must be finite")
     if len(glyph_bbox) != 4 or not all(math.isfinite(v) for v in glyph_bbox):
         raise ValueError("glyph_bbox must contain four finite coordinates")
     if len(char_matrix) != 6 or not all(math.isfinite(v) for v in char_matrix):
@@ -51,8 +59,12 @@ def transform_glyph_bbox_to_page(
     )
     transformed = tuple(
         (
-            a * x * font_unit_scale + c * y * font_unit_scale + e,
-            b * x * font_unit_scale + d * y * font_unit_scale + f,
+            a * x * font_unit_scale * horizontal_scaling
+            + c * (y * font_unit_scale + rise_pt)
+            + e,
+            b * x * font_unit_scale * horizontal_scaling
+            + d * (y * font_unit_scale + rise_pt)
+            + f,
         )
         for x, y in corners
     )
