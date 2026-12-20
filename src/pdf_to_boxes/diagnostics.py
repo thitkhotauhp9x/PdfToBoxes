@@ -1,20 +1,19 @@
 """PDF character and font traceability report generation.
 
-The report intentionally distinguishes source PDF metadata from inferred font
-matches. CID/GID are not exposed by pdfplumber's public character dictionaries
-and are therefore reported as unavailable rather than guessed.
+The report distinguishes source PDF metadata from inferred font matches.
+CID/GID are reported as unavailable when the parser does not expose them.
 """
 
 import json
 import subprocess
 import tempfile
-import warnings
 from pathlib import Path
 from typing import Any
 
 import pdfplumber
 
 from pdf_to_boxes.models.units.font_name import FontName
+from pdf_to_boxes.models.units.font_path import FontPath
 from pdf_to_boxes.pdf_to_boxes import PdfToBoxes, find_font_path
 
 
@@ -39,6 +38,7 @@ def build_diagnostic_report(file_path: Path, page_index: int = 0) -> dict[str, A
             )
         page = pdf.pages[page_index]
         source_chars = page.objects.get("char", [])
+        page_height = float(page.height)
         page_metadata = {
             "page_index": page_index,
             "page_number": page_index + 1,
@@ -57,7 +57,6 @@ def build_diagnostic_report(file_path: Path, page_index: int = 0) -> dict[str, A
             text = str(char.get("text", ""))
             top = char.get("top")
             bottom = char.get("bottom")
-            page_height = float(page.height)
             characters.append(
                 {
                     "character_index": index,
@@ -97,7 +96,7 @@ def build_diagnostic_report(file_path: Path, page_index: int = 0) -> dict[str, A
             )
 
     font_files: list[Path] = []
-    mapping: dict[str, Any] = {}
+    mapping: dict[FontPath, Any] = {}
     extraction_status = "not_attempted"
     extraction_error = None
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -116,7 +115,7 @@ def build_diagnostic_report(file_path: Path, page_index: int = 0) -> dict[str, A
             )
             extraction_status = "completed"
             if font_files:
-                mapping = dict(PdfToBoxes.create_mapping_fontname(font_dir))
+                mapping = PdfToBoxes.create_mapping_fontname(font_dir)
         except (OSError, subprocess.SubprocessError, ValueError) as exc:
             extraction_status = "failed"
             extraction_error = f"{type(exc).__name__}: {exc}"
@@ -133,7 +132,7 @@ def build_diagnostic_report(file_path: Path, page_index: int = 0) -> dict[str, A
                 mapping_status = "invalid_pdf_font_name"
             if matched_path is not None:
                 mapping_status = "matched_by_name_unverified"
-                aliases_value = mapping.get(str(matched_path), [])
+                aliases_value = mapping.get(FontPath(matched_path.as_posix()), [])
                 aliases = (
                     [str(value) for value in aliases_value if value]
                     if isinstance(aliases_value, (list, tuple))
