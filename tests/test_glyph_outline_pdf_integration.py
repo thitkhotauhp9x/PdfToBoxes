@@ -17,9 +17,12 @@ def build_pdf(
     cropbox: str | None = None,
     rotation: int = 0,
     text_matrix: str = "1 0 0 1 70 230",
+    text_state: str = "",
 ) -> bytes:
     """Build a minimal one-page PDF containing one Helvetica character."""
-    stream = f"BT /F1 12 Tf {text_matrix} Tm (A) Tj ET\n".encode("ascii")
+    stream = (
+        f"BT /F1 12 Tf {text_state} {text_matrix} Tm (A) Tj ET\n"
+    ).encode("ascii")
     page_object = (
         f"<< /Type /Page /Parent 2 0 R /MediaBox [{mediabox}] "
     )
@@ -98,6 +101,22 @@ class GlyphOutlinePdfIntegrationTests(unittest.TestCase):
     def test_rotated_page_uses_rotated_character_matrix_and_page_height(self):
         rotated = self.extract_outline_bbox(build_pdf(rotation=90))
         self.assertEqual(rotated, (230, 70, 242, 82))
+
+    def test_horizontal_scaling_and_text_rise_with_real_pdf_text_state(self):
+        pdf_bytes = build_pdf(text_state="80 Tz 3 Ts")
+        with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+            page = pdf.pages[0]
+            char = page.chars[0]
+            result = transform_glyph_bbox_to_page(
+                (0, 0, 1000, 1000),
+                units_per_em=1000,
+                font_size_pt=12,
+                char_matrix=char["matrix"],
+                page_height_pt=page.height,
+                horizontal_scaling=0.8,
+                rise_pt=3,
+            )
+        self.assertEqual(result, (70, 55, 79.6, 67))
 
 
 if __name__ == "__main__":
