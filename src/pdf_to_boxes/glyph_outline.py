@@ -2,6 +2,7 @@
 
 This module contains geometry only. It does not resolve PDF font resources,
 CID-to-GID mappings, or align PyMuPDF trace characters with pdfplumber chars.
+The caller must supply the original text-state font size, not a scaled span size.
 """
 
 import math
@@ -10,22 +11,24 @@ import math
 def transform_glyph_bbox_to_page(
     glyph_bbox: tuple[float, float, float, float],
     units_per_em: int,
-    trace_font_size_pt: float,
+    font_size_pt: float,
     char_matrix: tuple[float, float, float, float, float, float],
     page_height_pt: float,
 ) -> tuple[float, float, float, float]:
     """Transform a font-unit glyph bbox into pdfplumber page coordinates.
 
-    trace_font_size_pt is the PyMuPDF text-trace span size and char_matrix
-    is the corresponding pdfplumber character matrix. This derivation is
-    currently limited to horizontal writing where the first matrix basis
-    vector is non-zero. The returned tuple is (x0, top, x1, bottom) in
-    points, with a top-left page origin.
+    font_size_pt must be the unscaled PDF text-state font size. char_matrix
+    is the corresponding pdfplumber character matrix. The result is
+    (x0, top, x1, bottom) in points, with a top-left page origin.
+
+    The caller is responsible for supplying the correct font size and
+    matrix for the glyph. This function does not infer horizontal scaling,
+    text-state parameters, or character-to-trace alignment.
     """
     if units_per_em <= 0:
         raise ValueError("units_per_em must be positive")
-    if not math.isfinite(trace_font_size_pt) or trace_font_size_pt <= 0:
-        raise ValueError("trace_font_size_pt must be finite and positive")
+    if not math.isfinite(font_size_pt) or font_size_pt <= 0:
+        raise ValueError("font_size_pt must be finite and positive")
     if not math.isfinite(page_height_pt) or page_height_pt <= 0:
         raise ValueError("page_height_pt must be finite and positive")
     if len(glyph_bbox) != 4 or not all(math.isfinite(v) for v in glyph_bbox):
@@ -34,13 +37,11 @@ def transform_glyph_bbox_to_page(
         raise ValueError("char_matrix must contain six finite values")
 
     a, b, c, d, e, f = char_matrix
-    x_basis_length = math.hypot(a, b)
     determinant = a * d - b * c
-    if x_basis_length <= 1e-12 or abs(determinant) <= 1e-12:
-        raise ValueError("char_matrix must be invertible with a non-zero x basis")
+    if abs(determinant) <= 1e-12:
+        raise ValueError("char_matrix must be invertible")
 
-    base_font_size = trace_font_size_pt / x_basis_length
-    font_unit_scale = base_font_size / units_per_em
+    font_unit_scale = font_size_pt / units_per_em
     gx0, gy0, gx1, gy1 = glyph_bbox
     corners = (
         (gx0, gy0),
