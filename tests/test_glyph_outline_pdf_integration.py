@@ -14,8 +14,6 @@ from pathlib import Path
 
 import pdfplumber
 
-import pdfplumber
-
 from pdf_to_boxes.glyph_outline import transform_glyph_bbox_to_page
 from pdf_to_boxes.models.units.font_name import FontName
 from pdf_to_boxes.pdf_to_boxes import PdfToBoxes, find_font_path
@@ -198,8 +196,7 @@ class GlyphOutlinePdfIntegrationTests(unittest.TestCase):
                     ]
                     page_points = [
                         (
-                            a * x * scale + c * y * scale + e
-                            + page.mediabox[0],
+                            a * x * scale + c * y * scale + e + page.mediabox[0],
                             page.height
                             - (b * x * scale + d * y * scale + f)
                             + page.mediabox[1],
