@@ -46,7 +46,10 @@ class DiagnosticReportTests(unittest.TestCase):
         self.assertEqual(report["summary"]["character_count"], 2)
         self.assertEqual(len(report["characters"]), 2)
         self.assertEqual(report["characters"][0]["bounding_box"]["y0_pt"], 698.0)
-        self.assertEqual(report["characters"][0]["text_state"]["matrix"], [1, 0, 0, 1, 72, 700])
+        self.assertEqual(
+            report["characters"][0]["text_state"]["matrix"],
+            [1, 0, 0, 1, 72, 700],
+        )
         self.assertEqual(report["characters"][1]["unicode_codepoints"], ["U+00E9"])
 
     def test_cid_and_gid_are_explicitly_unavailable_not_guessed(self):
@@ -55,7 +58,10 @@ class DiagnosticReportTests(unittest.TestCase):
             pdf = open_pdf.return_value.__enter__.return_value
             pdf.pages = [page]
             with patch("pdf_to_boxes.diagnostics.subprocess.run"):
-                with patch("pdf_to_boxes.diagnostics.PdfToBoxes.create_mapping_fontname", return_value={}):
+                with patch(
+                    "pdf_to_boxes.diagnostics.PdfToBoxes.create_mapping_fontname",
+                    return_value={},
+                ):
                     with tempfile.NamedTemporaryFile(suffix=".pdf") as source:
                         report = build_diagnostic_report(Path(source.name))
         glyph = report["characters"][0]["glyph_identity"]
@@ -91,12 +97,26 @@ class DiagnosticReportTests(unittest.TestCase):
                 pdf = open_pdf.return_value.__enter__.return_value
                 pdf.pages = [page]
                 with patch("pdf_to_boxes.diagnostics.subprocess.run"):
-                    with patch("pdf_to_boxes.diagnostics.PdfToBoxes.create_mapping_fontname", return_value={}):
+                    with patch(
+                        "pdf_to_boxes.diagnostics.PdfToBoxes.create_mapping_fontname",
+                        return_value={},
+                    ):
                         result = write_diagnostic_report(source, output)
             self.assertEqual(result, output.resolve())
             payload = json.loads(output.read_text(encoding="utf-8"))
             self.assertEqual(payload["schema_version"], "1.0")
             self.assertEqual(payload["summary"]["character_count"], 1)
+
+    def test_uml_fixture_has_complete_character_records(self):
+        fixture = Path(__file__).parent / "uml.pdf"
+        report = build_diagnostic_report(fixture)
+        self.assertGreater(report["summary"]["character_count"], 0)
+        self.assertEqual(
+            report["summary"]["character_count"], len(report["characters"])
+        )
+        self.assertTrue(
+            all("bounding_box" in character for character in report["characters"])
+        )
 
 
 if __name__ == "__main__":
