@@ -141,6 +141,8 @@ def build_diagnostic_report(file_path: Path, page_index: int = 0) -> dict[str, A
                 )
             elif extraction_status == "failed":
                 mapping_status = "font_extraction_failed"
+            elif font_files:
+                mapping_status = "unmatched_font_name"
             result = {
                 "pdf_font_name": font_name,
                 "embedded_font_file": (
