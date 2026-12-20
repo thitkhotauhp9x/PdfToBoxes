@@ -7,6 +7,7 @@ CID/GID are reported as unavailable when the parser does not expose them.
 import json
 import subprocess
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -96,7 +97,7 @@ def build_diagnostic_report(file_path: Path, page_index: int = 0) -> dict[str, A
             )
 
     font_files: list[Path] = []
-    mapping: dict[FontPath, Any] = {}
+    mapping: Mapping[FontPath, FontName | list[str]] = {}
     extraction_status = "not_attempted"
     extraction_error = None
     with tempfile.TemporaryDirectory() as temp_dir:
