@@ -58,11 +58,26 @@ jobs:
             --output-path artifacts/uml.boxes.png \
             --overwrite
           test -s artifacts/uml.boxes.png
+      - name: Generate UML character/font diagnostic report
+        run: |
+          poetry run python -m pdf_to_boxes.main \
+            --file-path tests/uml.pdf \
+            --page-index 0 \
+            --diagnostic-output artifacts/uml.diagnostics.json \
+            --diagnostic-only
+          python -c "import json; p=json.load(open('artifacts/uml.diagnostics.json', encoding='utf-8')); assert p['summary']['character_count'] == len(p['characters']) and p['summary']['character_count'] > 0"
       - name: Upload UML preview artifact
         uses: actions/upload-artifact@v4
         with:
           name: uml-bounding-box-preview
           path: artifacts/uml.boxes.png
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload M1 diagnostic artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: m1-pdf-character-font-diagnostics
+          path: artifacts/uml.diagnostics.json
           if-no-files-found: error
           retention-days: 14
       - name: Build distributions
