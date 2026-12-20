@@ -35,7 +35,8 @@ def build_diagnostic_report(file_path: Path, page_index: int = 0) -> dict[str, A
     with pdfplumber.open(source.as_posix()) as pdf:
         if not 0 <= page_index < len(pdf.pages):
             raise IndexError(
-                f"Page index {page_index} is out of range for a {len(pdf.pages)}-page PDF"
+                f"Page index {page_index} is out of range for a "
+                f"{len(pdf.pages)}-page PDF"
             )
         page = pdf.pages[page_index]
         source_chars = page.objects.get("char", [])
@@ -184,11 +185,26 @@ def build_diagnostic_report(file_path: Path, page_index: int = 0) -> dict[str, A
         "fonts": font_summary,
         "characters": characters,
         "limitations": [
-            "CID and GID are null because pdfplumber does not expose them in its public character dictionaries.",
-            "A font name match is not proof that the embedded font face or glyph encoding is correct.",
-            "Unicode code points describe extracted text and are not asserted to be original PDF character codes.",
-            "The transformation matrix is recorded as exposed by pdfplumber; no coordinate correction is applied.",
-            "Font file paths are represented by basenames because extracted files live in a temporary directory.",
+            (
+                "CID and GID are null because pdfplumber does not expose them "
+                "in its public character dictionaries."
+            ),
+            (
+                "A font name match is not proof that the embedded font face "
+                "or glyph encoding is correct."
+            ),
+            (
+                "Unicode code points describe extracted text and are not "
+                "asserted to be original PDF character codes."
+            ),
+            (
+                "The transformation matrix is recorded as exposed by "
+                "pdfplumber; no coordinate correction is applied."
+            ),
+            (
+                "Font file paths are represented by basenames because "
+                "extracted files live in a temporary directory."
+            ),
         ],
     }
 
