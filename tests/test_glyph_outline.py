@@ -57,6 +57,18 @@ class GlyphOutlineTransformTests(unittest.TestCase):
         )
         self.assertEqual(result, (88, 190, 98, 200))
 
+    def test_non_zero_mediabox_origin_matches_pdfplumber_coordinates(self):
+        result = transform_glyph_bbox_to_page(
+            (0, 0, 1000, 1000),
+            units_per_em=1000,
+            font_size_pt=12,
+            char_matrix=(1, 0, 0, 1, 70, 330),
+            page_height_pt=400,
+            mediabox_x0=-20,
+            mediabox_top=30,
+        )
+        self.assertEqual(result, (50, 58, 62, 70))
+
     def test_rejects_singular_matrix(self):
         with self.assertRaises(ValueError):
             transform_glyph_bbox_to_page(
