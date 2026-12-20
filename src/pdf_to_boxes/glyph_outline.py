@@ -24,8 +24,9 @@ def transform_glyph_bbox_to_page(
 
     font_size_pt is the unscaled PDF text-state font size. horizontal_scaling
     is the PDF Tz factor (80% is 0.8), and rise_pt is the PDF Ts text rise.
-    char_matrix is the corresponding pdfplumber character matrix. The result
-    is (x0, top, x1, bottom) in points, with a top-left page origin.
+    char_matrix is the corresponding pdfplumber character matrix.
+    mediabox_x0 and mediabox_top are page.mediabox[0] and page.mediabox[1].
+    The result is (x0, top, x1, bottom) in pdfplumber page coordinates.
 
     The caller must supply the correct text-state values and matrix. This
     function does not infer font resources, text-state parameters, or
