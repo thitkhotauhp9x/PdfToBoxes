@@ -1,4 +1,4 @@
-""""Integration tests using minimal generated PDFs and pdfplumber.
+"""Integration tests using minimal generated PDFs and pdfplumber.
 
 The fixtures are assembled with the Python standard library so the tests do
 not require PyMuPDF or another PDF-writing dependency.
