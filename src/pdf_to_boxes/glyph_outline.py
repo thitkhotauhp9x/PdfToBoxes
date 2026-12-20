@@ -17,6 +17,8 @@ def transform_glyph_bbox_to_page(
     page_height_pt: float,
     horizontal_scaling: float = 1.0,
     rise_pt: float = 0.0,
+    mediabox_x0: float = 0.0,
+    mediabox_top: float = 0.0,
 ) -> tuple[float, float, float, float]:
     """Transform a font-unit glyph bbox into pdfplumber page coordinates.
 
@@ -39,6 +41,8 @@ def transform_glyph_bbox_to_page(
         raise ValueError("horizontal_scaling must be finite and non-zero")
     if not math.isfinite(rise_pt):
         raise ValueError("rise_pt must be finite")
+    if not math.isfinite(mediabox_x0) or not math.isfinite(mediabox_top):
+        raise ValueError("MediaBox offsets must be finite")
     if len(glyph_bbox) != 4 or not all(math.isfinite(v) for v in glyph_bbox):
         raise ValueError("glyph_bbox must contain four finite coordinates")
     if len(char_matrix) != 6 or not all(math.isfinite(v) for v in char_matrix):
@@ -71,8 +75,8 @@ def transform_glyph_bbox_to_page(
     xs = tuple(point[0] for point in transformed)
     ys = tuple(point[1] for point in transformed)
     return (
-        min(xs),
-        page_height_pt - max(ys),
-        max(xs),
-        page_height_pt - min(ys),
+        min(xs) + mediabox_x0,
+        page_height_pt - max(ys) + mediabox_top,
+        max(xs) + mediabox_x0,
+        page_height_pt - min(ys) + mediabox_top,
     )
